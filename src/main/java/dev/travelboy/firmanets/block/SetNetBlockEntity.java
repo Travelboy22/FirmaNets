@@ -55,6 +55,9 @@ public class SetNetBlockEntity extends BlockEntity {
     };
     private int damage;
     private double progress;
+    /** Client only, for the renderer: how the water pushes across the net, how lively it moves, and when that was read. */
+    public float clientPush, clientLively;
+    public long clientCurrentAt = Long.MIN_VALUE;
     private long lastTick = -1;
 
     public SetNetBlockEntity(BlockPos pos, BlockState state) {

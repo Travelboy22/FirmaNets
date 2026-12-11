@@ -10,11 +10,14 @@ First release.
 - Every `checkInterval` ticks it works out its catch from the TFC calendar time since its last check, capped at `catchUpCap`, so time spent unloaded counts. The rate is `1 / ticksPerCatch`, times a depth factor (`shallowMultiplier` to 1 at `fullDepth`), times 1/n for n nets within `shareRadius`, times a random 0.5 to 1.5.
 - Each whole point of progress rolls the catch table once and costs 1 durability (64 in total). A torn net or a full one catches nothing.
 - 9-slot catch: use to open, sneak-use to haul it all in. With `keepFresh`, food in the net is kept at the current TFC creation date.
+- Drawn as moving netting, not a block model: a fine knotted jute mesh hangs between a head rope with wooden floats and a lead line with stone sinkers. Its belly bulges downstream in a TFC river (from the river water's flow) and surges slowly back and forth in lakes and the sea, ripples run through it, and the floats bob. The motion is phased by world position, so a row of nets moves as one long net. Detail drops with distance.
 - Wear is kept in `minecraft:damage`. The block entity's implicit components carry it, and the loot table copies it back with `copy_components`.
 
 **Cast Net** (`firmanets:cast_net`, entity `firmanets:cast_net`)
 - Hold use (spear pose) to wind up and release to throw it `throwMinRange` to `throwMaxRange` blocks, launched at 30 degrees.
 - In water it sinks for `sinkTicks` and then closes. It takes up to `maxFish` live entities from `#firmanets:cast_net_catchable` within `radius`, each rolling its own loot table as a kill by the thrower, plus a `tableChance` roll of the catch table.
+- Drawn as a round sheet of netting with stone weights on the rim and a horn ring in the middle. It leaves the hand bunched and spins open in flight, its weighted rim fluttering; in the water the spin dies away and the rim sinks ahead of the middle like an umbrella; when it closes the rim draws together into a hanging pouch. A rope sags back to the thrower's hand.
+- It catches fish in any water in `#firmanets:net_water` (fresh, salt, river and spring water).
 - Use again to haul it in; this costs 1 durability if anything was caught (48 in total) and applies `cooldown`. It never breaks: one point short of breaking it is torn.
 - The entity is not saved. It hauls itself in after `autoHaulTicks` or past 48 blocks, and drops its catch if the thrower is gone.
 

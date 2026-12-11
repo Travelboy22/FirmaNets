@@ -100,30 +100,62 @@ for i, (x, y) in enumerate([(8, 8), (9, 6), (10, 4), (11, 2), (12, 1), (13, 0)])
     cn.putpixel((x, y), JUTE_L if i % 2 else JUTE_M)
 save(cn, "item", "cast_net.png")
 
-# Entity: the opened cast net seen from above (32x32), sinkers around the rim
-en = Image.new("RGBA", (32, 32), CLEAR)
-net = mesh(32, 4, 2)
-cx = cy = 15.5
-r = 14.5
-for y in range(32):
-    for x in range(32):
-        d = math.hypot(x - cx, y - cy)
-        if d <= r - 1:
-            c = net.getpixel((x, y))
-            if c[3]:
-                en.putpixel((x, y), c)
-        elif d <= r:
-            en.putpixel((x, y), JUTE_D)
-for i in range(12):
-    a = i * math.pi / 6
-    x, y = cx + math.cos(a) * (r - 0.5), cy + math.sin(a) * (r - 0.5)
-    for dx in (0, 1):
-        for dy in (0, 1):
-            px, py = int(x) + dx - 1 + 1, int(y) + dy - 1 + 1
-            if 0 <= px < 32 and 0 <= py < 32:
-                en.putpixel((px, py), STONE_L if dx == dy == 0 else STONE_M)
-for y in range(14, 18):
-    for x in range(14, 18):
-        en.putpixel((x, y), JUTE_D if (x + y) % 2 else JUTE_M)
+# Entity: fine knotted netting for the animated nets (drawn as cloth by the renderers, not as block faces)
+import random
+TWINE = [JUTE_D, JUTE_M, JUTE_M, JUTE_L, JUTE_L, JUTE_H]
+
+
+def diamond_mesh(size, period, seed, keep=lambda x, y: True):
+    """Diamond (45 degree) netting: 2px twine running both diagonals, each strand between two knots its own shade
+    with a twist every few pixels, and a dark knot where strands cross. Tiles when size % period == 0."""
+    rnd = random.Random(seed)
+    shade = {}
+    im = Image.new("RGBA", (size, size), CLEAR)
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            if not keep(x, y):
+                continue
+            u, v = (x + y) % size, (x - y) % size
+            on_u = u % period in (0, 1)
+            on_v = v % period in (0, 1)
+            if not (on_u or on_v):
+                continue
+            near_u = min(u % period, period - u % period)
+            near_v = min(v % period, period - v % period)
+            if near_u <= 2 and near_v <= 2:
+                px[x, y] = JUTE_D
+                continue
+            if on_u:
+                seg = ("u", u // period, v // period)
+                along = v
+            else:
+                seg = ("v", v // period, u // period)
+                along = u
+            if seg not in shade:
+                shade[seg] = rnd.randrange(1, 4)
+            twist = 1 if (along // 3) % 2 == 0 else 0
+            edge = (u % period == 1) if on_u else (v % period == 1)
+            px[x, y] = TWINE[max(0, min(5, shade[seg] + twist - (1 if edge else 0)))]
+    return im
+
+
+save(diamond_mesh(128, 16, 7), "entity", "set_net_mesh.png")
+
+en = Image.new("RGBA", (256, 256), CLEAR)
+c, r = 127.5, 124.0  # 256px disc
+inner = diamond_mesh(256, 16, 11, lambda x, y: math.hypot(x - c, y - c) <= r - 3)
+en.alpha_composite(inner)
+px = en.load()
+for y in range(256):
+    for x in range(256):
+        d = math.hypot(x - c, y - c)
+        ang = math.atan2(y - c, x - c)
+        if r - 3 < d <= r:
+            # the rim rope (lead line): thick twisted twine
+            px[x, y] = [JUTE_D, JUTE_M, JUTE_L, JUTE_M][int((ang + math.pi) * 80) % 4]
+        elif d <= 8:
+            # horn ring at the centre where the hand line ties on
+            px[x, y] = WOOD_D if d > 6 else (WOOD_M if d > 3 else CLEAR)
 save(en, "entity", "cast_net.png")
 print("textures written")

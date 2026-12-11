@@ -49,6 +49,8 @@ import dev.travelboy.firmanets.registry.FNItems;
  */
 public class CastNetEntity extends Projectile {
     public static final int FLYING = 0, SINKING = 1, CLOSED = 2, ON_LAND = 3;
+    /** How far the weighted rim of a spread net hangs below its middle (the renderer draws it so). */
+    public static final double RIM_DROP = 0.6;
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(CastNetEntity.class, EntityDataSerializers.INT);
 
     private final List<ItemStack> caught = new ArrayList<>();
@@ -56,6 +58,8 @@ public class CastNetEntity extends Projectile {
     /** Client only: ticks since the synced state last changed, for the opening animation. */
     public int clientStateTicks;
     private int lastClientState = -1;
+    /** Client only: how far the net has turned. A thrown net spins open in flight and the spin dies away as it sinks. */
+    public float clientSpin, clientSpinO;
 
     public CastNetEntity(EntityType<? extends CastNetEntity> type, Level level) {
         super(type, level);
@@ -102,6 +106,8 @@ public class CastNetEntity extends Projectile {
             } else {
                 clientStateTicks++;
             }
+            clientSpinO = clientSpin;
+            clientSpin += spinRate(s, clientStateTicks);
         } else if (!checkOwner()) {
             return;
         }
@@ -111,6 +117,15 @@ public class CastNetEntity extends Projectile {
             case SINKING -> tickSinking();
             default -> setDeltaMovement(Vec3.ZERO);
         }
+    }
+
+    /** Radians per tick the net turns: steady while it flies, slowing to a stop over the first ticks in the water. */
+    public static float spinRate(int state, float ticksInState) {
+        return switch (state) {
+            case FLYING -> 0.11f;
+            case SINKING -> 0.11f * Math.max(0, 1 - ticksInState / 14f);
+            default -> 0;
+        };
     }
 
     /** Server: hauls in or drops the net when its thrower is gone, far away or has left it too long. */
@@ -151,10 +166,12 @@ public class CastNetEntity extends Projectile {
 
     private void tickSinking() {
         if (level().isClientSide) return;
-        // Sink until the next step would enter a block with collision (the bottom) or leave the water
+        // Sink until the weighted rim, which hangs below the middle, would touch the bottom, or the net would leave the water
         Vec3 down = position().add(0, -0.06, 0);
         BlockPos below = BlockPos.containing(down);
-        boolean solid = !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();
+        BlockPos rimBelow = BlockPos.containing(down.add(0, -RIM_DROP, 0));
+        boolean solid = !level().getBlockState(below).getCollisionShape(level(), below).isEmpty()
+            || !level().getBlockState(rimBelow).getCollisionShape(level(), rimBelow).isEmpty();
         if (!solid && FNTags.isNetWater(level().getFluidState(below))) {
             setPos(down.x, down.y, down.z);
         }

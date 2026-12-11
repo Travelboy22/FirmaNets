@@ -136,7 +136,7 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED;
     }
 
     @Nullable
