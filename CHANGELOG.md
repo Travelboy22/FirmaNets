@@ -1,0 +1,35 @@
+# Firma Nets 1.0.0 (Minecraft 1.21.1, NeoForge)
+
+First release.
+
+## New
+
+**Set Net** (`firmanets:set_net`)
+- A block that only goes into water with at least one water block above it (`minWaterAbove`). It is fluid-logged through TFC's `fluid` property (empty, water, salt water); river and spring water are kept as plain fresh water.
+- It has no collision, visual or occlusion shape, so boats (vanilla, TFC, Firma: Civilization and aleki's ships) and swimmers treat the spot as water.
+- Every `checkInterval` ticks it works out its catch from the TFC calendar time since its last check, capped at `catchUpCap`, so time spent unloaded counts. The rate is `1 / ticksPerCatch`, times a depth factor (`shallowMultiplier` to 1 at `fullDepth`), times 1/n for n nets within `shareRadius`, times a random 0.5 to 1.5.
+- Each whole point of progress rolls the catch table once and costs 1 durability (64 in total). A torn net or a full one catches nothing.
+- 9-slot catch: use to open, sneak-use to haul it all in. With `keepFresh`, food in the net is kept at the current TFC creation date.
+- Wear is kept in `minecraft:damage`. The block entity's implicit components carry it, and the loot table copies it back with `copy_components`.
+
+**Cast Net** (`firmanets:cast_net`, entity `firmanets:cast_net`)
+- Hold use (spear pose) to wind up and release to throw it `throwMinRange` to `throwMaxRange` blocks, launched at 30 degrees.
+- In water it sinks for `sinkTicks` and then closes. It takes up to `maxFish` live entities from `#firmanets:cast_net_catchable` within `radius`, each rolling its own loot table as a kill by the thrower, plus a `tableChance` roll of the catch table.
+- Use again to haul it in; this costs 1 durability if anything was caught (48 in total) and applies `cooldown`. It never breaks: one point short of breaking it is torn.
+- The entity is not saved. It hauls itself in after `autoHaulTicks` or past 48 blocks, and drops its catch if the thrower is gone.
+
+**Catch table** (`data/<namespace>/tfc_catch/*.json`)
+- A shared format with Hands-On TFC Fishing.
+- Fields: `entity`, `result`, `weight`, `water`, `climate_from`, `min/max_temperature`, `min/max_groundwater`, `months`, `min/max_depth`, `bait` and `methods`.
+- `climate_from` reads TFC's fauna (`Fauna.MANAGER`) at run time. That covers the climate ranges, `ignore_rivers` (rainfall instead of groundwater, like TFC's `ClimatePlacement`), the months (by hemisphere, like TFC's `Faunas`) and `distance_below_sea_level` as the default minimum depth.
+- 21 default entries follow TFC 4.2.16's biome spawn lists:
+  - the 16 freshwater fish in lakes, and the same in rivers without lake trout;
+  - cod, tropical fish and pufferfish in salt water;
+  - crayfish (fresh) and lobster (salt) as shellfish.
+
+**Other**
+- Mending: right-click a placed net with `#firmanets:net_mending` (jute fiber), or use the `firmanets:net_repair` crafting recipe (1 net plus 1 to 8 fiber). Each fiber restores `mendPerFiber`.
+- `dev.travelboy.firmanets.api.NetCatchEvent` (NeoForge bus, cancellable, mutable item list), usable from KubeJS through `NativeEvents`.
+- Server config `firmanets-server.toml` with every rate and limit. See the README.
+- TFC item sizes: set net large and medium weight, cast net normal and medium.
+- A Fishing Nets category in the TFC field guide.
