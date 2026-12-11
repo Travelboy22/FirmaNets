@@ -1,0 +1,114 @@
+"""Writes data/firmanets_showcase/function/build.mcfunction for the Firma Nets showcase world.
+
+Usage: python showcase_build.py <out.mcfunction> [x0 y0 z0]
+x0, z0 is the north-west corner of the site and y0 the ground level players stand on.
+"""
+import json, sys, pathlib
+
+out = pathlib.Path(sys.argv[1])
+X0, Y0, Z0 = (int(v) for v in sys.argv[2:5]) if len(sys.argv) >= 5 else (0, 70, 0)
+
+RIVER = "tfc:fluid/river_water"
+SALT = "tfc:fluid/salt_water"
+FRESH = "minecraft:water"
+
+L = []
+def c(cmd):
+    L.append(cmd)
+
+def P(x, y, z):
+    """Site offset to absolute coordinates."""
+    return f"{X0 + x} {Y0 + y} {Z0 + z}"
+
+def fill(x1, y1, z1, x2, y2, z2, block, mode=""):
+    c(f"fill {P(x1, y1, z1)} {P(x2, y2, z2)} {block}{(' ' + mode) if mode else ''}")
+
+def snbt_json(text):
+    j = json.dumps(text)
+    return '"' + j.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+def sign(x, z, lines, rot=8):
+    msgs = ",".join(snbt_json(t) for t in lines)
+    c(f"setblock {P(x, 0, z)} minecraft:oak_sign[rotation={rot}]{{front_text:{{messages:[{msgs}]}}}}")
+
+# Site: x -4..44, z -16..30. Ground is y-1, players stand on y 0.
+W0, W1, N0, N1 = -4, 44, -16, 30
+c("# Firma Nets showcase. Rebuild with /function firmanets_showcase:build")
+c(f"kill @e[type=!minecraft:player,x={X0 + W0},y={Y0 - 10},z={Z0 + N0},dx={W1 - W0},dy=40,dz={N1 - N0}]")
+for y in range(0, 31, 10):
+    fill(W0, y, N0, W1, y + 9, N1, "minecraft:air")
+fill(W0, -10, N0, W1, -6, N1, "tfc:rock/raw/granite")
+fill(W0, -5, N0, W1, -2, N1, "tfc:dirt/mollisol")
+fill(W0, -1, N0, W1, -1, N1, "tfc:grass/mollisol")
+
+def pool(x1, z1, x2, z2, water, bed):
+    """Water four deep over a bed, its surface one block below the bank so boats stay in."""
+    fill(x1, -6, z1, x2, -6, z2, bed)
+    fill(x1, -5, z1, x2, -2, z2, water)
+    fill(x1, -1, z1, x2, -1, z2, "minecraft:air")
+
+# Lake: long, and wide enough for a rowboat to turn, so it doubles as the boat lane. Net across it in the middle.
+pool(0, -8, 10, 26, FRESH, "tfc:sand/brown")
+# River: river water flowing south. TFC river water keeps its flow in the block state.
+pool(16, -8, 20, 26, RIVER + "[flow=s]", "tfc:rock/gravel/granite")
+# Salt water: a tidal pool.
+pool(26, 0, 34, 12, SALT, "tfc:sand/yellow")
+
+def net(x, z, facing, fluid):
+    c(f"setblock {P(x, -5, z)} firmanets:set_net[facing={facing},fluid={fluid}]")
+
+for x in range(1, 10):  # a gill net across the whole lake: any boat in the lane crosses it
+    net(x, 9, "north", "water")
+net(18, 9, "north", "water")
+net(30, 6, "east", "salt_water")
+
+# Catches dropped by nets the fills replaced (on a rebuild).
+c(f"kill @e[type=minecraft:item,x={X0 + W0},y={Y0 - 10},z={Z0 + N0},dx={W1 - W0},dy=40,dz={N1 - N0}]")
+
+# Live fish for the cast net.
+for i in range(4):
+    c(f"summon tfc:bluegill {P(3 + i, -3, 18 + i)}")
+# Signs at the north end of each water, facing the spawn. Catches are what this spot's climate gives.
+sign(5, -9, ["Lake net", "Bass, bluegill,", "crappie, tilapia", "and gudgeon"])
+sign(2, -9, ["Boat lane", "Row south: boats", "pass over the", "net below"])
+sign(18, -9, ["River net", "Lake fish and", "crayfish. It", "bellies downstream"])
+sign(30, -1, ["Salt water net", "Lobster and", "pufferfish in", "this climate"])
+sign(13, 4, ["Cast Net", "Hold use, let go", "to throw. Use", "again: haul in"], rot=12)
+sign(13, 9, ["Set Net", "Use: look inside", "Sneak use: haul", "Jute fiber mends"], rot=12)
+
+# Rowboat at the north end of the lane, pointing south.
+c(f"function firmanets_showcase:boat")
+
+# Spawn corner: chest, field guide on a lectern, workbench.
+items = [
+    ("firmanets:set_net", 8, ""),
+    ("firmanets:cast_net", 2, ""),
+    ("firmanets:set_net", 1, ',components:{"minecraft:damage":60}'),
+    ("tfc:jute_fiber", 32, ""),
+    ("tfc:jute_net", 8, ""),
+    ("tfc:wood/lumber/oak", 8, ""),
+    ("tfc:rock/loose/granite", 16, ""),
+]
+parts = [f'{{Slot:{i}b,id:"{id_}",count:{n}{extra}}}' for i, (id_, n, extra) in enumerate(items)]
+c(f"setblock {P(12, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(parts)}]}}")
+guide = '{id:"patchouli:guide_book",count:1,components:{"patchouli:book":"tfc:field_guide"}}'
+c(f"setblock {P(14, 0, -14)} minecraft:lectern[facing=south,has_book=true]{{Book:{guide}}}")
+c(f"setblock {P(10, 0, -14)} tfc:wood/workbench/oak")
+sign(13, -14, ["Firma Nets", "Nets and mending", "in the chest.", "Field guide: Nets"], rot=0)
+
+c("gamerule doMobSpawning false")
+c("gamerule doWeatherCycle false")
+c("weather clear")
+c(f"setworldspawn {P(12, 0, -12)}")
+c(f"tp @a {P(12, 0, -12)} 0 20")
+c('tellraw @a {"text":"Firma Nets showcase built. Set nets fill over a few in-game hours."}')
+
+boat = [
+    "# Firma Civ rowboat for the boat lane. Kept apart so build still works without Firma Civ.",
+    f"summon firmacivport:rowboat/oak {X0 + 5.5} {Y0 - 1.45} {Z0 - 2.5} {{Rotation:[0f,0f],oars:'two'}}",
+]
+
+out.parent.mkdir(parents=True, exist_ok=True)
+out.write_text("\n".join(L) + "\n", encoding="utf-8")
+(out.parent / "boat.mcfunction").write_text("\n".join(boat) + "\n", encoding="utf-8")
+print(len(L), "commands")
