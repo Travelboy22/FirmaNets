@@ -168,7 +168,7 @@ public class CastNetEntity extends Projectile {
         double r = FNConfig.CAST_RADIUS.get();
         AABB box = new AABB(position(), position()).inflate(r, Math.max(1.5, r), r);
         List<LivingEntity> fish = level.getEntitiesOfClass(LivingEntity.class, box,
-            e -> e.isAlive() && e.getType().is(FNTags.CAST_NET_CATCHABLE) && net.dries007.tfc.common.fluids.FluidHelpers.isInWaterLikeFluid(e));
+            e -> e.isAlive() && e.getType().is(FNTags.CAST_NET_CATCHABLE) && inNetWater(level, e));
         fish.sort(Comparator.comparingDouble(this::distanceToSqr));
         int max = FNConfig.CAST_MAX_FISH.get();
         for (int i = 0; i < Math.min(max, fish.size()); i++) {
@@ -182,6 +182,15 @@ public class CastNetEntity extends Projectile {
             caught.addAll(CatchRoller.roll(level, at, CatchRoller.CAST_NET, water, WaterType.depthAbove(level, at, 64), random, player));
         }
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.FISH_SWIM, SoundSource.PLAYERS, 0.6f, 1f);
+    }
+
+    /**
+     * Whether a fish is in water a net works in (#firmanets:net_water: fresh, salt, river and spring water).
+     * TFC's FluidHelpers.isInWaterLikeFluid only counts salt and spring water, so it misses lakes and rivers.
+     */
+    private static boolean inNetWater(ServerLevel level, LivingEntity e) {
+        return FNTags.isNetWater(level.getFluidState(e.blockPosition()))
+            || FNTags.isNetWater(level.getFluidState(BlockPos.containing(e.getBoundingBox().getCenter())));
     }
 
     /** Server: pulls the net back to its thrower with whatever it holds. */
