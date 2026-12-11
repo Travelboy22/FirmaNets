@@ -1,0 +1,11 @@
+{
+  "entity": "tfc:lobster",
+  "result": {
+    "id": "tfc:food/shellfish"
+  },
+  "weight": 5,
+  "water": [
+    "salt"
+  ],
+  "climate_from": "tfc:lobster"
+}

@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:tilapia",
+  "result": {
+    "id": "tfc:food/tilapia"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:tilapia"
+}

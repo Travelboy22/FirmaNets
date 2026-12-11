@@ -1,0 +1,11 @@
+{
+  "entity": "tfc:cod",
+  "result": {
+    "id": "tfc:food/cod"
+  },
+  "weight": 10,
+  "water": [
+    "salt"
+  ],
+  "climate_from": "tfc:cod"
+}

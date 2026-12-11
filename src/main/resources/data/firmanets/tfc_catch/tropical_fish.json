@@ -1,0 +1,11 @@
+{
+  "entity": "tfc:tropical_fish",
+  "result": {
+    "id": "tfc:food/tropical_fish"
+  },
+  "weight": 10,
+  "water": [
+    "salt"
+  ],
+  "climate_from": "tfc:tropical_fish"
+}

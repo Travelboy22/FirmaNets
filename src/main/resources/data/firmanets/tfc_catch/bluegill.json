@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:bluegill",
+  "result": {
+    "id": "tfc:food/bluegill"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:bluegill"
+}

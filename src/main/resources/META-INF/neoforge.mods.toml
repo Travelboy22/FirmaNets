@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+issueTrackerURL=""
+
+[[mods]]
+modId="firmanets"
+version="${mod_version}"
+displayName="Firma Nets"
+authors="Travelboy22"
+logoFile="firmanets_logo.png"
+description='''Fishing nets for TerraFirmaCraft that work. Set nets sit under the water, catch the fish that live there by climate, season and depth, and keep catching while you are away. Boats pass over them untouched. Cast nets are thrown from the shore or a boat to scoop up fish where they land.'''
+
+[[dependencies.firmanets]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.firmanets]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.firmanets]]
+modId="tfc"
+type="required"
+versionRange="[4.2.16,)"
+ordering="AFTER"
+side="BOTH"

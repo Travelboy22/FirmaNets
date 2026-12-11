@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:crayfish",
+  "result": {
+    "id": "tfc:food/shellfish"
+  },
+  "weight": 5,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:crayfish"
+}

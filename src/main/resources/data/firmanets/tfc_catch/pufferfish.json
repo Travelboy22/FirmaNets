@@ -1,0 +1,11 @@
+{
+  "entity": "tfc:pufferfish",
+  "result": {
+    "id": "minecraft:pufferfish"
+  },
+  "weight": 1,
+  "water": [
+    "salt"
+  ],
+  "climate_from": "tfc:pufferfish"
+}

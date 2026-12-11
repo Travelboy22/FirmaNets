@@ -1,0 +1,6 @@
+{
+  "name": "Fishing Nets",
+  "description": "Nets of jute, floats and sinkers that catch the fish of the waters around you: set nets left under the water to fill, and cast nets thrown by hand.",
+  "icon": "firmanets:set_net",
+  "sortnum": 9
+}

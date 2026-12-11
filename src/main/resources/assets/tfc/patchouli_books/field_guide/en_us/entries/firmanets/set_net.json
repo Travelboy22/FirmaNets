@@ -1,0 +1,43 @@
+{
+  "name": "Set Net",
+  "category": "tfc:firmanets",
+  "icon": "firmanets:set_net",
+  "sortnum": 0,
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "firmanets:set_net",
+      "title": "Set Net",
+      "text": "A $(thing)Set Net$() is left in the water and catches fish by itself, even while you are far away.$(br2)It must go $(bold)under$() the water, with at least one block of water above it. Boats pass over it untouched."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "firmanets:set_net",
+      "text": "Lumber floats on top, a row of $(thing)Jute Nets$(), and loose rocks as sinkers."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "What It Catches",
+      "text": "The fish that live in that water. $(thing)Salt water$(): cod, tropical fish and pufferfish, by sea temperature. $(thing)Lakes and rivers$(): the freshwater fish of the local climate. Lake trout keep to lakes.$(br2)Freshwater fish run from May to October; the rest of the year they are scarce."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Depth and Crowding",
+      "text": "A net catches best with three or more blocks of water above it, and half as fast with only one. Cod are only found in deep water.$(br2)Nets close together share the same fish, so spread them out."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Taking the Catch",
+      "text": "$(item)Use$() the net to open its catch. $(item)Sneak-use$() to haul it all in at once.$(br2)Fish in the net are still alive and do not spoil until you take them out.$(br2)A full net stops catching."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Wear and Mending",
+      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it, or put a net and jute fiber together in a crafting grid. Breaking a net keeps its wear."
+    }
+  ],
+  "extra_recipe_mappings": {
+    "firmanets:set_net": 0
+  }
+}

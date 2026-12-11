@@ -1,0 +1,20 @@
+{
+  "itemGroup.firmanets": "Firma Nets",
+  "block.firmanets.set_net": "Set Net",
+  "item.firmanets.set_net": "Set Net",
+  "item.firmanets.cast_net": "Cast Net",
+  "entity.firmanets.cast_net": "Cast Net",
+  "container.firmanets.set_net": "Set Net",
+  "item.firmanets.set_net.tooltip": "Place under water, below the surface. Catches fish over time.",
+  "item.firmanets.cast_net.tooltip": "Hold to wind up, release to throw. Use again to haul it in.",
+  "firmanets.tooltip.torn": "Torn: mend it with jute fiber",
+  "firmanets.message.needs_water": "A set net has to go in water",
+  "firmanets.message.too_shallow": "Too shallow: the net needs water above it",
+  "firmanets.message.hauled": "Hauled in %s fish",
+  "firmanets.message.empty": "The net is empty",
+  "firmanets.message.torn": "This net is torn and catches nothing. Mend it with jute fiber.",
+  "firmanets.message.not_worn": "This net needs no mending",
+  "firmanets.message.cast_caught": "Caught %s",
+  "firmanets.message.cast_empty": "Nothing in the net",
+  "firmanets.message.cast_torn": "The cast net is torn. Mend it with jute fiber."
+}

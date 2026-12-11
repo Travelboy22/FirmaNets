@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:peacock_bass",
+  "result": {
+    "id": "tfc:food/peacock_bass"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:peacock_bass"
+}

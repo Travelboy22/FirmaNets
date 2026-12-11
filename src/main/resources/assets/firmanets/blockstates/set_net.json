@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "firmanets:block/set_net"},
+    "facing=south": {"model": "firmanets:block/set_net", "y": 180},
+    "facing=west": {"model": "firmanets:block/set_net", "y": 270},
+    "facing=east": {"model": "firmanets:block/set_net", "y": 90}
+  }
+}

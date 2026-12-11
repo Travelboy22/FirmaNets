@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:rainbow_trout",
+  "result": {
+    "id": "tfc:food/rainbow_trout"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:rainbow_trout"
+}

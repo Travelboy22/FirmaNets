@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "firmanets:set_net",
+          "functions": [
+            {"function": "minecraft:copy_components", "source": "block_entity", "include": ["minecraft:damage"]}
+          ]
+        }
+      ],
+      "conditions": [{"condition": "minecraft:survives_explosion"}]
+    }
+  ],
+  "random_sequence": "firmanets:blocks/set_net"
+}

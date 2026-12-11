@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:red_piranha",
+  "result": {
+    "id": "tfc:food/red_piranha"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:red_piranha"
+}

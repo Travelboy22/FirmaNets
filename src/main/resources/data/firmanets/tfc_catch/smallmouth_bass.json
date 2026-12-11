@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:smallmouth_bass",
+  "result": {
+    "id": "tfc:food/smallmouth_bass"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:smallmouth_bass"
+}

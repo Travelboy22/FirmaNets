@@ -1,0 +1,11 @@
+{
+  "entity": "tfc:lake_trout",
+  "result": {
+    "id": "tfc:food/lake_trout"
+  },
+  "weight": 10,
+  "water": [
+    "fresh"
+  ],
+  "climate_from": "tfc:lake_trout"
+}

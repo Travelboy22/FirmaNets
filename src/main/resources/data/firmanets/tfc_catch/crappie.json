@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:crappie",
+  "result": {
+    "id": "tfc:food/crappie"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:crappie"
+}

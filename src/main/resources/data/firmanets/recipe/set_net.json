@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "LLL",
+    "NNN",
+    "RRR"
+  ],
+  "key": {
+    "L": {"tag": "tfc:lumber"},
+    "N": {"item": "tfc:jute_net"},
+    "R": {"tag": "c:stones/loose"}
+  },
+  "result": {"id": "firmanets:set_net", "count": 1}
+}

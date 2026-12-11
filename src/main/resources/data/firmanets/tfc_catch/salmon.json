@@ -1,0 +1,12 @@
+{
+  "entity": "tfc:salmon",
+  "result": {
+    "id": "tfc:food/salmon"
+  },
+  "weight": 10,
+  "water": [
+    "fresh",
+    "river"
+  ],
+  "climate_from": "tfc:salmon"
+}
