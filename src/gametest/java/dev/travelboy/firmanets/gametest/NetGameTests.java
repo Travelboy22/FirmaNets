@@ -1,0 +1,309 @@
+package dev.travelboy.firmanets.gametest;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Map;
+
+import net.dries007.tfc.common.blocks.TFCBlockStateProperties;
+import net.dries007.tfc.util.calendar.Calendars;
+import net.dries007.tfc.util.calendar.Month;
+import net.dries007.tfc.util.climate.Climate;
+import net.dries007.tfc.client.overworld.SolarCalculator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import dev.travelboy.firmanets.FNConfig;
+import dev.travelboy.firmanets.FirmaNets;
+import dev.travelboy.firmanets.block.SetNetBlock;
+import dev.travelboy.firmanets.block.SetNetBlockEntity;
+import dev.travelboy.firmanets.catching.CatchEntry;
+import dev.travelboy.firmanets.catching.CatchRoller;
+import dev.travelboy.firmanets.catching.CatchTable;
+import dev.travelboy.firmanets.catching.WaterType;
+import dev.travelboy.firmanets.entity.CastNetEntity;
+import dev.travelboy.firmanets.recipe.NetRepairRecipe;
+import dev.travelboy.firmanets.registry.FNBlocks;
+import dev.travelboy.firmanets.registry.FNItems;
+
+/**
+ * Dev-only tests (not in the mod jar). Each builds a stone pool of the water it needs in an empty 32 x 16 x 32
+ * template and checks one behaviour against the real code. Run with {@code gradlew runGameTestServer}.
+ */
+@GameTestHolder(FirmaNets.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class NetGameTests {
+    private static final String T = "floor";
+
+    // ---------- helpers ----------
+
+    private static Block block(String id) {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id));
+    }
+
+    /** A stone basin with water from y=2 to y=5 over x, z in [x0, x0+w) x [z0, z0+w); floor at y=1. */
+    private static void pool(GameTestHelper h, Block water, int x0, int z0, int w) {
+        for (int x = x0 - 1; x <= x0 + w; x++) {
+            for (int z = z0 - 1; z <= z0 + w; z++) {
+                h.setBlock(x, 1, z, Blocks.STONE);
+                boolean wall = x < x0 || z < z0 || x >= x0 + w || z >= z0 + w;
+                for (int y = 2; y <= 6; y++) {
+                    h.setBlock(x, y, z, wall ? Blocks.STONE.defaultBlockState() : (y <= 5 ? water.defaultBlockState() : Blocks.AIR.defaultBlockState()));
+                }
+            }
+        }
+    }
+
+    private static void check(GameTestHelper h, boolean ok, String what) {
+        if (!ok) h.fail(what);
+    }
+
+    private static Object call(Object target, Class<?> type, String name, Class<?>[] params, Object... args) throws Exception {
+        Method m = type.getDeclaredMethod(name, params);
+        m.setAccessible(true);
+        return m.invoke(target, args);
+    }
+
+    private static Object get(Object target, Class<?> type, String name) throws Exception {
+        Field f = type.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(target);
+    }
+
+    private static float weightAt(CatchEntry e, ServerLevel level, BlockPos pos, String method, WaterType water, int depth, Month month) throws Exception {
+        return (float) call(null, CatchRoller.class, "weightAt",
+            new Class<?>[] {CatchEntry.class, ServerLevel.class, BlockPos.class, String.class, WaterType.class, int.class, Month.class},
+            e, level, pos, method, water, depth, month);
+    }
+
+    private static void runCommand(GameTestHelper h, String command) {
+        var server = h.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(), command);
+    }
+
+    // ---------- catch table ----------
+
+    /** The 21 default entries load: the 19 shared fish at data/tfc/tfc_catch plus crayfish and lobster. */
+    @GameTest(template = T)
+    public static void catchTableLoads(GameTestHelper h) {
+        List<Map.Entry<ResourceLocation, CatchEntry>> entries = CatchTable.entries();
+        check(h, entries.size() >= 21, "expected at least 21 catch entries, got " + entries.size());
+        check(h, entries.stream().anyMatch(e -> e.getKey().toString().equals("tfc:salmon")), "tfc:salmon entry missing");
+        check(h, entries.stream().anyMatch(e -> e.getKey().toString().equals("firmanets:crayfish")), "firmanets:crayfish entry missing");
+        h.succeed();
+    }
+
+    // ---------- set net ----------
+
+    /** Placement: needs water above it; refused on land and in the top layer of water. */
+    @GameTest(template = T)
+    public static void setNetPlacement(GameTestHelper h) {
+        pool(h, Blocks.WATER, 4, 4, 3);
+        h.setBlock(12, 1, 12, Blocks.STONE);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+
+        // bottom of the pool, 3 water blocks above: allowed
+        place(h, player, new BlockPos(5, 1, 5));
+        check(h, h.getBlockState(new BlockPos(5, 2, 5)).is(FNBlocks.SET_NET.get()), "set net not placed at the bottom of a pool");
+        check(h, h.getBlockState(new BlockPos(5, 2, 5)).getValue(TFCBlockStateProperties.WATER).toString().contains("water"), "placed net is not water-logged");
+        // on land: refused
+        place(h, player, new BlockPos(12, 1, 12));
+        check(h, !h.getBlockState(new BlockPos(12, 2, 12)).is(FNBlocks.SET_NET.get()), "set net was placed on land");
+        // top layer of water (no water above): refused
+        h.setBlock(4, 4, 4, Blocks.STONE);
+        place(h, player, new BlockPos(4, 4, 4));
+        check(h, !h.getBlockState(new BlockPos(4, 5, 4)).is(FNBlocks.SET_NET.get()), "set net was placed in the top layer of water");
+        h.succeed();
+    }
+
+    private static void place(GameTestHelper h, Player player, BlockPos onTopOf) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        BlockPos abs = h.absolutePos(onTopOf);
+        Vec3 hit = Vec3.atCenterOf(abs).relative(Direction.UP, 0.5);
+        FNItems.SET_NET.get().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, abs, false)));
+    }
+
+    /** Boats and swimmers pass: the placed net has no collision in any water. */
+    @GameTest(template = T)
+    public static void setNetHasNoCollision(GameTestHelper h) {
+        pool(h, Blocks.WATER, 4, 4, 3);
+        BlockState state = FNBlocks.SET_NET.get().defaultBlockState();
+        h.setBlock(5, 2, 5, state);
+        BlockPos abs = h.absolutePos(new BlockPos(5, 2, 5));
+        check(h, h.getLevel().getBlockState(abs).getCollisionShape(h.getLevel(), abs).isEmpty(), "set net has a collision shape");
+        h.succeed();
+    }
+
+    /** Time spent away counts: a net that last checked long ago catches several fish and wears for each. */
+    @GameTest(template = T)
+    public static void setNetCatchesUp(GameTestHelper h) throws Exception {
+        pool(h, Blocks.WATER, 4, 4, 5);
+        place(h, h.makeMockPlayer(GameType.SURVIVAL), new BlockPos(6, 1, 6));
+        check(h, h.getBlockState(new BlockPos(6, 2, 6)).is(FNBlocks.SET_NET.get()), "set net not placed");
+        SetNetBlockEntity net = h.getBlockEntity(new BlockPos(6, 2, 6));
+        BlockPos abs = h.absolutePos(new BlockPos(6, 2, 6));
+
+        float fits = 0;
+        for (var e : CatchTable.entries()) fits += weightAt(e.getValue(), h.getLevel(), abs, CatchRoller.SET_NET, WaterType.FRESH, 3, null);
+        check(h, fits > 0, "no catch entry fits fresh water at the test spot (climate there: "
+            + Climate.getAverageTemperature(h.getLevel(), abs) + " C)");
+
+        Field last = SetNetBlockEntity.class.getDeclaredField("lastTick");
+        last.setAccessible(true);
+        last.setLong(net, Calendars.SERVER.getTicks() - 40 * FNConfig.TICKS_PER_CATCH.get());
+        call(net, SetNetBlockEntity.class, "check", new Class<?>[] {ServerLevel.class}, h.getLevel());
+
+        int fish = 0;
+        for (int i = 0; i < net.container().getContainerSize(); i++) fish += net.container().getItem(i).getCount();
+        check(h, fish >= 5, "expected a catch-up haul of 5 or more after 40 catch periods, got " + fish);
+        check(h, net.getDamage() > 0, "net did not wear while catching");
+        h.succeed();
+    }
+
+    // ---------- seasons ----------
+
+    /** An entry out of season keeps offSeasonMultiplier of its weight; in season it keeps all of it. */
+    @GameTest(template = T)
+    public static void offSeasonWeight(GameTestHelper h) throws Exception {
+        BlockPos abs = h.absolutePos(new BlockPos(4, 2, 4));
+        float mult = FNConfig.OFF_SEASON_MULTIPLIER.get().floatValue();
+        int seasonal = 0;
+        for (var e : CatchTable.entries()) {
+            CatchEntry entry = e.getValue();
+            for (WaterType water : WaterType.values()) {
+                float any = weightAt(entry, h.getLevel(), abs, CatchRoller.SET_NET, water, 10, null);
+                if (any <= 0) continue;
+                float july = weightAt(entry, h.getLevel(), abs, CatchRoller.SET_NET, water, 10, Month.JULY);
+                float january = weightAt(entry, h.getLevel(), abs, CatchRoller.SET_NET, water, 10, Month.JANUARY);
+                boolean inJuly = Math.abs(july - any) < 1e-4f, inJan = Math.abs(january - any) < 1e-4f;
+                check(h, inJuly || Math.abs(july - any * mult) < 1e-4f, e.getKey() + ": July weight " + july + " is neither full nor off-season");
+                check(h, inJan || Math.abs(january - any * mult) < 1e-4f, e.getKey() + ": January weight " + january + " is neither full nor off-season");
+                if (inJuly != inJan) seasonal++;
+            }
+        }
+        check(h, seasonal > 0, "no entry fitting the test spot changes with the season, so nothing was tested");
+        h.succeed();
+    }
+
+    /**
+     * Over many rolls, the share of rolls that catch anything matches the in-season share of the fitting weight
+     * (all of it in season, offSeasonMultiplier with every fish out of season). Checked in two months half a
+     * year apart, so at least one of them has fish out of season.
+     */
+    @GameTest(template = T, timeoutTicks = 400)
+    public static void offSeasonCatchRate(GameTestHelper h) throws Exception {
+        pool(h, Blocks.WATER, 4, 4, 5);
+        BlockPos abs = h.absolutePos(new BlockPos(6, 2, 6));
+        ServerLevel level = h.getLevel();
+        RandomSource random = RandomSource.create(42);
+        boolean north = SolarCalculator.getInNorthernHemisphere(abs, level);
+        StringBuilder report = new StringBuilder();
+        boolean sawOffSeason = false;
+        for (int half = 0; half < 2; half++) {
+            if (half == 1) runCommand(h, "time add months 6");
+            Month month = Calendars.SERVER.getHemispheralCalendarMonthOfYear(north);
+            float in = 0, now = 0;
+            for (var e : CatchTable.entries()) {
+                in += weightAt(e.getValue(), level, abs, CatchRoller.SET_NET, WaterType.FRESH, 3, null);
+                now += weightAt(e.getValue(), level, abs, CatchRoller.SET_NET, WaterType.FRESH, 3, month);
+            }
+            check(h, in > 0, "no catch entry fits fresh water at the test spot");
+            double expected = now / in;
+            if (expected < 0.999) sawOffSeason = true;
+            int n = 4000, caught = 0;
+            for (int i = 0; i < n; i++) {
+                if (!CatchRoller.roll(level, abs, CatchRoller.SET_NET, WaterType.FRESH, 3, random, null).isEmpty()) caught++;
+            }
+            double got = caught / (double) n;
+            double sigma = Math.sqrt(Math.max(1e-6, expected * (1 - expected) / n));
+            report.append(month).append(": expected ").append(String.format("%.3f", expected)).append(" got ").append(String.format("%.3f", got)).append("; ");
+            check(h, Math.abs(got - expected) < 4 * sigma + 0.005, "catch rate off: " + report);
+        }
+        runCommand(h, "time add months 6");
+        check(h, sawOffSeason, "neither month had fish out of season: " + report);
+        h.succeed();
+    }
+
+    // ---------- cast net ----------
+
+    /** The cast net takes live fish swimming in fresh, river and salt water (fresh and river were missed before 1.0.1). */
+    @GameTest(template = T)
+    public static void castNetCatchesFreshWaterFish(GameTestHelper h) throws Exception {
+        castNetCatches(h, Blocks.WATER, "tfc:bluegill");
+    }
+
+    @GameTest(template = T)
+    public static void castNetCatchesRiverFish(GameTestHelper h) throws Exception {
+        castNetCatches(h, block("tfc:fluid/river_water"), "tfc:bluegill");
+    }
+
+    @GameTest(template = T)
+    public static void castNetCatchesSaltWaterFish(GameTestHelper h) throws Exception {
+        castNetCatches(h, block("tfc:fluid/salt_water"), "tfc:cod");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void castNetCatches(GameTestHelper h, Block water, String fishId) throws Exception {
+        pool(h, water, 4, 4, 7);
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(fishId));
+        Entity a = h.spawn(type, new Vec3(7.5, 3, 7.5));
+        Entity b = h.spawn(type, new Vec3(8.5, 3, 7.0));
+        h.runAfterDelay(5, () -> {
+            try {
+                Player player = h.makeMockPlayer(GameType.SURVIVAL);
+                CastNetEntity net = new CastNetEntity(h.getLevel(), player);
+                Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(8, 4, 7)));
+                net.setPos(at.x, at.y, at.z);
+                h.getLevel().addFreshEntity(net);
+                call(net, CastNetEntity.class, "close", new Class<?>[0]);
+                List<ItemStack> caught = (List<ItemStack>) get(net, CastNetEntity.class, "caught");
+                check(h, a.isRemoved() && b.isRemoved(), "the net left " + fishId + " swimming in " + BuiltInRegistries.BLOCK.getKey(water));
+                check(h, !caught.isEmpty(), "the net closed on " + fishId + " but holds nothing");
+                net.discard();
+                h.succeed();
+            } catch (Exception e) {
+                h.fail(e.toString());
+            }
+        });
+    }
+
+    // ---------- mending ----------
+
+    /** One worn net plus jute fiber mends mendPerFiber per fiber. */
+    @GameTest(template = T)
+    public static void netRepairRecipe(GameTestHelper h) {
+        ItemStack net = new ItemStack(FNItems.CAST_NET.get());
+        net.set(DataComponents.DAMAGE, 40);
+        ItemStack fiber = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("tfc:jute_fiber")), 2);
+        CraftingInput input = CraftingInput.of(2, 1, List.of(net, new ItemStack(fiber.getItem(), 1)));
+        NetRepairRecipe recipe = new NetRepairRecipe(CraftingBookCategory.MISC);
+        check(h, recipe.matches(input, h.getLevel()), "net plus fiber does not match the repair recipe");
+        ItemStack out = recipe.assemble(input, h.getLevel().registryAccess());
+        int expected = 40 - FNConfig.MEND_PER_FIBER.get();
+        check(h, out.getDamageValue() == expected, "mended damage " + out.getDamageValue() + ", expected " + expected);
+        h.succeed();
+    }
+}
