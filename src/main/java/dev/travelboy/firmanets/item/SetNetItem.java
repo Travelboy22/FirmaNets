@@ -4,7 +4,6 @@ import java.util.List;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +27,7 @@ public class SetNetItem extends BlockItem {
     @Override
     public InteractionResult place(BlockPlaceContext context) {
         Level level = context.getLevel();
-        if (!level.getFluidState(context.getClickedPos()).is(FluidTags.WATER)) {
+        if (!dev.travelboy.firmanets.FNTags.isNetWater(level.getFluidState(context.getClickedPos()))) {
             message(context, "firmanets.message.needs_water");
             return InteractionResult.FAIL;
         }

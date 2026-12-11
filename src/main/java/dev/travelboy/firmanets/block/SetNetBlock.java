@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -97,7 +96,7 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
 
     /** The water to keep in the block: salt stays salt, any other water (river, spring) becomes plain fresh water. */
     public static Fluid waterFor(FluidState fluid) {
-        if (!fluid.is(FluidTags.WATER)) return Fluids.EMPTY;
+        if (!FNTags.isNetWater(fluid)) return Fluids.EMPTY;
         Fluid source = fluid.getType();
         if (source instanceof net.minecraft.world.level.material.FlowingFluid flowing) source = flowing.getSource();
         return FLUID.canContain(source) ? source : Fluids.WATER;

@@ -13,7 +13,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -133,12 +132,12 @@ public class CastNetEntity extends Projectile {
         Vec3 from = position();
         Vec3 motion = getDeltaMovement();
         Vec3 to = from.add(motion);
-        BlockHitResult hit = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.WATER, this));
+        BlockHitResult hit = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
         if (hit.getType() == HitResult.Type.BLOCK) {
             Vec3 at = hit.getLocation();
             setPos(at.x, at.y, at.z);
             setDeltaMovement(Vec3.ZERO);
-            if (level().getFluidState(hit.getBlockPos()).is(FluidTags.WATER)) {
+            if (FNTags.isNetWater(level().getFluidState(hit.getBlockPos()))) {
                 setState(SINKING);
                 level().playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.5f, 1.2f);
             } else {
@@ -152,9 +151,11 @@ public class CastNetEntity extends Projectile {
 
     private void tickSinking() {
         if (level().isClientSide) return;
+        // Sink until the next step would enter a block with collision (the bottom) or leave the water
         Vec3 down = position().add(0, -0.06, 0);
-        BlockHitResult hit = level().clip(new ClipContext(position(), down, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        if (hit.getType() == HitResult.Type.MISS && level().getFluidState(BlockPos.containing(down)).is(FluidTags.WATER)) {
+        BlockPos below = BlockPos.containing(down);
+        boolean solid = !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();
+        if (!solid && FNTags.isNetWater(level().getFluidState(below))) {
             setPos(down.x, down.y, down.z);
         }
         if (stateTicks >= FNConfig.CAST_SINK_TICKS.get()) close();
@@ -167,7 +168,7 @@ public class CastNetEntity extends Projectile {
         double r = FNConfig.CAST_RADIUS.get();
         AABB box = new AABB(position(), position()).inflate(r, Math.max(1.5, r), r);
         List<LivingEntity> fish = level.getEntitiesOfClass(LivingEntity.class, box,
-            e -> e.isAlive() && e.getType().is(FNTags.CAST_NET_CATCHABLE) && e.isInWater());
+            e -> e.isAlive() && e.getType().is(FNTags.CAST_NET_CATCHABLE) && net.dries007.tfc.common.fluids.FluidHelpers.isInWaterLikeFluid(e));
         fish.sort(Comparator.comparingDouble(this::distanceToSqr));
         int max = FNConfig.CAST_MAX_FISH.get();
         for (int i = 0; i < Math.min(max, fish.size()); i++) {

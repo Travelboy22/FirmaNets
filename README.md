@@ -36,7 +36,7 @@ R R R
   - **Salt water:** cod (cold seas, at least 5 blocks deep), tropical fish (warm seas), pufferfish (mild and warm seas) and shellfish.
   - **Lakes:** the 16 TFC freshwater fish, each in its own temperature and rainfall range, plus shellfish (crayfish).
   - **Rivers:** the same as lakes except lake trout, which TFC only puts in lakes.
-- Freshwater fish run from May to October, by hemisphere. Outside those months they are caught at a quarter of the normal rate (config).
+- Freshwater fish run from May to October, by hemisphere. Outside those months they are caught at a quarter of the normal rate (config). A lake where every fish is out of season catches a quarter as fast.
 
 **How fast it catches**
 - Full speed is about one fish every 2 in-game hours, with three or more blocks of water above the net. With only one block above, it catches half as fast.
@@ -93,7 +93,7 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.fullDepth` | 3 | Depth for full speed |
 | `set_net.shallowMultiplier` | 0.5 | Speed at the minimum depth |
 | `set_net.shareRadius` | 4 | Radius in which nets share fish; 0 turns sharing off |
-| `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months |
+| `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months; also lowers the catch rate in step |
 | `set_net.keepFresh` | true | Fish in a set net don't decay |
 | `set_net.mendPerFiber` | 16 | Durability per jute fiber |
 | `cast_net.throwMinRange` / `throwMaxRange` | 4 / 12 | Throw distance in blocks |
@@ -152,6 +152,7 @@ The 21 default entries (`data/firmanets/tfc_catch/`) follow TFC's biome spawn li
 | `#firmanets:net_mending` (item) | `tfc:jute_fiber` | Items that mend nets |
 | `#firmanets:mendable_nets` (item) | both nets | Nets the crafting-grid mending recipe takes |
 | `#firmanets:cast_net_catchable` (entity type) | `#tfc:small_fish` | Live creatures a cast net takes |
+| `#firmanets:net_water` (fluid) | `#tfc:any_infinite_water` | Water a set net can go in and a cast net opens in (fresh, river, salt, spring) |
 
 ### Recipes
 

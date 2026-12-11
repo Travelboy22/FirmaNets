@@ -63,7 +63,11 @@ public final class CatchRoller {
         boolean north = SolarCalculator.getInNorthernHemisphere(pos, level);
         Month month = Calendars.SERVER.getHemispheralCalendarMonthOfYear(north);
 
+        float inSeasonTotal = 0;
         for (Map.Entry<ResourceLocation, CatchEntry> e : CatchTable.entries()) {
+            float base = weightAt(e.getValue(), level, pos, method, water, depth, null);
+            if (base <= 0) continue;
+            inSeasonTotal += base;
             float w = weightAt(e.getValue(), level, pos, method, water, depth, month);
             if (w > 0) {
                 fitting.add(e.getValue());
@@ -72,6 +76,9 @@ public final class CatchRoller {
             }
         }
         if (total <= 0) return List.of();
+        // Out-of-season fish lower the chance of any catch, not only the mix: with every fish out of season a
+        // roll catches offSeasonMultiplier of the time (a cold lake in winter is slow, not full of off-season fish)
+        if (random.nextFloat() * inSeasonTotal >= total) return List.of();
 
         float pick = random.nextFloat() * total;
         CatchEntry chosen = fitting.getLast();
@@ -85,8 +92,8 @@ public final class CatchRoller {
         return itemsFor(chosen, level, pos, player);
     }
 
-    /** The weight an entry has at this spot this month, 0 when it can't be caught here. */
-    static float weightAt(CatchEntry entry, ServerLevel level, BlockPos pos, String method, WaterType water, int depth, Month month) {
+    /** The weight an entry has at this spot this month (any month when {@code month} is null), 0 when it can't be caught here. */
+    static float weightAt(CatchEntry entry, ServerLevel level, BlockPos pos, String method, WaterType water, int depth, @Nullable Month month) {
         if (!entry.allowsMethod(method) || !entry.allowsWater(water)) return 0;
 
         @Nullable Fauna fauna = entry.climateFrom().map(Fauna.MANAGER::get).orElse(null);
@@ -109,7 +116,7 @@ public final class CatchRoller {
 
         float weight = entry.weight();
         List<Month> months = entry.months().orElse(fauna != null ? fauna.months() : List.of());
-        if (!months.isEmpty() && !months.contains(month)) {
+        if (month != null && !months.isEmpty() && !months.contains(month)) {
             weight *= FNConfig.OFF_SEASON_MULTIPLIER.get().floatValue();
         }
         return weight;

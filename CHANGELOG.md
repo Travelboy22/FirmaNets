@@ -28,6 +28,8 @@ First release.
   - crayfish (fresh) and lobster (salt) as shellfish.
 
 **Other**
+- Water checks use the fluid tag `#firmanets:net_water` (default `#tfc:any_infinite_water`). TFC's salt and river water are not in `minecraft:water`, so a vanilla water check would miss them.
+- Out of season, an entry keeps `offSeasonMultiplier` of its weight, and the chance that a roll catches anything drops in proportion, so a lake where every fish is out of season catches at that rate.
 - Mending: right-click a placed net with `#firmanets:net_mending` (jute fiber), or use the `firmanets:net_repair` crafting recipe (1 net plus 1 to 8 fiber). Each fiber restores `mendPerFiber`.
 - `dev.travelboy.firmanets.api.NetCatchEvent` (NeoForge bus, cancellable, mutable item list), usable from KubeJS through `NativeEvents`.
 - Server config `firmanets-server.toml` with every rate and limit. See the README.

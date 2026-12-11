@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -38,7 +37,7 @@ public enum WaterType implements StringRepresentable {
     @Nullable
     public static WaterType at(Level level, BlockPos pos) {
         FluidState fluid = level.getFluidState(pos);
-        if (!fluid.is(FluidTags.WATER)) return null;
+        if (!dev.travelboy.firmanets.FNTags.isNetWater(fluid)) return null;
         if (isFluid(fluid.getType(), SALT_WATER)) return SALT;
         if (isFluid(fluid.getType(), RIVER_WATER) || level.getBiome(pos).is(RIVER_BIOME)) return RIVER;
         for (Direction d : Direction.Plane.HORIZONTAL) {
@@ -62,7 +61,7 @@ public enum WaterType implements StringRepresentable {
         BlockPos.MutableBlockPos p = pos.mutable();
         for (int i = 0; i < max; i++) {
             p.move(Direction.UP);
-            if (!level.getFluidState(p).is(FluidTags.WATER)) break;
+            if (!dev.travelboy.firmanets.FNTags.isNetWater(level.getFluidState(p))) break;
             depth++;
         }
         return depth;
