@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:burbot"
+  "climate_from": "tfc:burbot",
+  "bait": "small"
 }

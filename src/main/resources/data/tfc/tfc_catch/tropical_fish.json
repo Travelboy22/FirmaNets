@@ -7,5 +7,6 @@
   "water": [
     "salt"
   ],
-  "climate_from": "tfc:tropical_fish"
+  "climate_from": "tfc:tropical_fish",
+  "bait": "small"
 }

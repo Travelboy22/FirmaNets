@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:salmon"
+  "climate_from": "tfc:salmon",
+  "bait": "small"
 }

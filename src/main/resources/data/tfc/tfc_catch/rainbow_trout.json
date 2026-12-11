@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:rainbow_trout"
+  "climate_from": "tfc:rainbow_trout",
+  "bait": "small"
 }

@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:muksun"
+  "climate_from": "tfc:muksun",
+  "bait": "small"
 }

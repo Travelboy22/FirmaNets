@@ -143,7 +143,9 @@ Durability (set net 64, cast net 48) is fixed at registration. To change it, use
 | `bait` | Rod fishing only. Nets ignore it. |
 | `methods` | Any of `set_net`, `cast_net`, `rod`. Leave it out for all. |
 
-The 21 default entries (`data/firmanets/tfc_catch/`) follow TFC's biome spawn lists. `tools/gen_catch.py` writes them.
+The defaults follow TFC's biome spawn lists. `tools/gen_catch.py` writes them.
+- `data/tfc/tfc_catch/<fish>.json`: the 19 TFC fish. These files are shared with Hands-On TFC Fishing and are the same in both jars, so with both mods installed each fish still loads once. Override them here to change a fish for both mods.
+- `data/firmanets/tfc_catch/crayfish.json` and `lobster.json`: shellfish, nets only (`"methods": ["set_net", "cast_net"]`).
 
 ### Tags
 

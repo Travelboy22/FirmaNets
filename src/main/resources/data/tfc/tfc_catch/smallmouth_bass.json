@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:smallmouth_bass"
+  "climate_from": "tfc:smallmouth_bass",
+  "bait": "small"
 }

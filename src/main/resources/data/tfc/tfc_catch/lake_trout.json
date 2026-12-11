@@ -7,5 +7,6 @@
   "water": [
     "fresh"
   ],
-  "climate_from": "tfc:lake_trout"
+  "climate_from": "tfc:lake_trout",
+  "bait": "small"
 }

@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:northern_pike"
+  "climate_from": "tfc:northern_pike",
+  "bait": "small"
 }

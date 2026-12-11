@@ -23,9 +23,8 @@ First release.
 - Fields: `entity`, `result`, `weight`, `water`, `climate_from`, `min/max_temperature`, `min/max_groundwater`, `months`, `min/max_depth`, `bait` and `methods`.
 - `climate_from` reads TFC's fauna (`Fauna.MANAGER`) at run time. That covers the climate ranges, `ignore_rivers` (rainfall instead of groundwater, like TFC's `ClimatePlacement`), the months (by hemisphere, like TFC's `Faunas`) and `distance_below_sea_level` as the default minimum depth.
 - 21 default entries follow TFC 4.2.16's biome spawn lists:
-  - the 16 freshwater fish in lakes, and the same in rivers without lake trout;
-  - cod, tropical fish and pufferfish in salt water;
-  - crayfish (fresh) and lobster (salt) as shellfish.
+  - `data/tfc/tfc_catch/`: the 16 freshwater fish in lakes and the same in rivers without lake trout, plus cod, tropical fish and pufferfish in salt water. These 19 files are byte-identical in Hands-On TFC Fishing, so with both mods installed one copy overrides the other.
+  - `data/firmanets/tfc_catch/`: crayfish (fresh) and lobster (salt) as shellfish, for nets only.
 
 **Other**
 - Water checks use the fluid tag `#firmanets:net_water` (default `#tfc:any_infinite_water`). TFC's salt and river water are not in `minecraft:water`, so a vanilla water check would miss them.

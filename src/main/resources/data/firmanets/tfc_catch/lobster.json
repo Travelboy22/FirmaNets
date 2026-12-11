@@ -7,5 +7,9 @@
   "water": [
     "salt"
   ],
-  "climate_from": "tfc:lobster"
+  "climate_from": "tfc:lobster",
+  "methods": [
+    "set_net",
+    "cast_net"
+  ]
 }

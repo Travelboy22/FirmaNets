@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:crappie"
+  "climate_from": "tfc:crappie",
+  "bait": "small"
 }

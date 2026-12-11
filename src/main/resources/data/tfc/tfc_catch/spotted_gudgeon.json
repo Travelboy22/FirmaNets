@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:spotted_gudgeon"
+  "climate_from": "tfc:spotted_gudgeon",
+  "bait": "small"
 }

@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:peacock_bass"
+  "climate_from": "tfc:peacock_bass",
+  "bait": "small"
 }

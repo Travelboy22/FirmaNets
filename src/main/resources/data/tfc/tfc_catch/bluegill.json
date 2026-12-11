@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:bluegill"
+  "climate_from": "tfc:bluegill",
+  "bait": "small"
 }

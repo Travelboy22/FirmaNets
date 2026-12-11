@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:tilapia"
+  "climate_from": "tfc:tilapia",
+  "bait": "small"
 }

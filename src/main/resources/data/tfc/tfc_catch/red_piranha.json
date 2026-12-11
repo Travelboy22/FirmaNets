@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:red_piranha"
+  "climate_from": "tfc:red_piranha",
+  "bait": "small"
 }

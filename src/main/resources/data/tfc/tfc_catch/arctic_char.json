@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:arctic_char"
+  "climate_from": "tfc:arctic_char",
+  "bait": "small"
 }

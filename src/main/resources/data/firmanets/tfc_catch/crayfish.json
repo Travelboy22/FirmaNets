@@ -8,5 +8,9 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:crayfish"
+  "climate_from": "tfc:crayfish",
+  "methods": [
+    "set_net",
+    "cast_net"
+  ]
 }

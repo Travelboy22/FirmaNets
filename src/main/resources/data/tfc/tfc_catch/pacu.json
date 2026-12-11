@@ -8,5 +8,6 @@
     "fresh",
     "river"
   ],
-  "climate_from": "tfc:pacu"
+  "climate_from": "tfc:pacu",
+  "bait": "small"
 }
