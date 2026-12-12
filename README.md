@@ -28,10 +28,10 @@ R R R
 
 **Stringing it**
 - Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). The net hangs from the first end's height as tall as the water allows, up to 3 blocks (config), with a block of water left above it.
-- While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net; sneak-use in the air to start over.
+- While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net, facing you; sneak-use in the air to start over.
 - Each block of net uses one Set Net from your inventory: a 3 by 3 net needs 9. It hangs only as tall as your nets cover.
 - Every block of it must be in water with at least one block of water above, so it is always below the surface.
-- It is one net: breaking any block takes all of it down and gives back the Set Net with its wear, and its catch.
+- It is one net: breaking any block takes all of it down and gives back its catch and its Set Nets, less one for every 64 catches of wear. Set Nets stack to 16.
 - It has no collision and keeps the water it was placed in, fresh or salt. Boats, swimmers and fish move through it as if it were plain water.
 
 **What it catches**
@@ -54,8 +54,8 @@ R R R
 - A full net stops catching.
 
 **Wear**
-- Every fish costs one durability (64 in total). A worn-out net is torn: it catches nothing but is not lost.
-- To mend it: use jute fiber on the placed net, or put the net and 1 to 8 jute fiber in a crafting grid. Each fiber restores 16 durability (config).
+- Every fish wears the placed net by one. It tears after 64 for each block of net: a torn net catches nothing but is not lost.
+- To mend it: use jute fiber on the placed net. Each fiber takes away 16 catches of wear (config).
 - Breaking the net drops it with its wear and its catch.
 
 ### Cast Net

@@ -92,7 +92,6 @@ c(f"function firmanets_showcase:boat")
 # Spawn corner: chest, field guide on a lectern, workbench.
 items = [
     ("firmanets:cast_net", 2, ""),
-    ("firmanets:set_net", 1, ',components:{"minecraft:damage":60}'),
     ("tfc:jute_fiber", 32, ""),
     ("tfc:jute_net", 8, ""),
     ("tfc:wood/lumber/oak", 8, ""),
@@ -100,10 +99,10 @@ items = [
 ]
 parts = [f'{{Slot:{i}b,id:"{id_}",count:{n}{extra}}}' for i, (id_, n, extra) in enumerate(items)]
 c(f"setblock {P(12, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(parts)}]}}")
-# Set Nets don't stack and a net takes one per block: a chest of 27, enough for a 9 by 3 net
-nets = [f'{{Slot:{i}b,id:"firmanets:set_net",count:1}}' for i in range(27)]
+# a net takes one Set Net per block: 32 of them, enough for a 9 by 3 net and some over
+nets = [f'{{Slot:{i}b,id:"firmanets:set_net",count:16}}' for i in range(2)]
 c(f"setblock {P(16, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(nets)}]}}")
-sign(17, -14, ["27 Set Nets", "One per block", "of net: 9 long", "by 3 high"], rot=0)
+sign(17, -14, ["32 Set Nets", "One per block", "of net: 9 by 3", "takes 27"], rot=0)
 guide = '{id:"patchouli:guide_book",count:1,components:{"patchouli:book":"tfc:field_guide"}}'
 c(f"setblock {P(14, 0, -14)} minecraft:lectern[facing=south,has_book=true]{{Book:{guide}}}")
 c(f"setblock {P(10, 0, -14)} tfc:wood/workbench/oak")

@@ -38,7 +38,8 @@ import dev.travelboy.firmanets.item.SetNetItem;
  * let go now, its dashes flowing toward the landing spot. A ring shows where it opens on the water, and a dashed line
  * runs down through the water to where it will settle, with a fainter ring on the bed. It grows with the wind-up.</li>
  * <li>While holding a Set Net with its first end picked, that end is marked, and the blocks the net would fill up to
- * the spot under the crosshair are shown: white where it can go, red where it can't.</li>
+ * the spot under the crosshair are shown as thin panels of net, facing the way the net will hang: white where it
+ * can go, red where it can't.</li>
  * </ul>
  */
 @EventBusSubscriber(modid = FirmaNets.MOD_ID, value = Dist.CLIENT)
@@ -234,22 +235,29 @@ public final class AimOverlay {
             BlockPos at = hit.getBlockPos();
             target = mc.level.getBlockState(at).canBeReplaced() ? at : at.relative(hit.getDirection());
         }
+        net.minecraft.core.Direction facing = SetNetItem.acrossView(mc.player);
         if (target != null) {
             SetNetItem.Span span = SetNetItem.spanFor(mc.level, start, target, SetNetItem.netsAvailable(mc.player));
             boolean ok = span.problem() == null;
-            for (BlockPos b : span.blocks()) {
-                boolean good = ok || SetNetItem.heightAt(mc.level, new BlockPos(b.getX(), start.getY(), b.getZ()), 1) > 0;
-                box(vc, p, b, 0.06f, 255, good ? 255 : 120, good ? 255 : 120, ok ? 70 : 60);
-            }
-            if (span.blocks().isEmpty()) box(vc, p, target, 0.06f, 255, 120, 120, 60);
+            net.minecraft.core.Direction along = span.along() == null ? facing : span.along();
+            for (BlockPos b : span.blocks()) slice(vc, p, b, along, 255, ok ? 255 : 110, ok ? 255 : 110, ok ? 80 : 90);
+            if (span.blocks().isEmpty()) slice(vc, p, target, facing, 255, 110, 110, 90);
+            if (!span.blocks().isEmpty()) return;
         }
-        // the first end, a little stronger
-        box(vc, p, start, 0.03f, 255, 255, 255, 110);
+        // just the first end: the way a net from here would face you
+        slice(vc, p, start, facing, 255, 255, 255, 110);
     }
 
-    private static void box(VertexConsumer vc, PoseStack.Pose p, BlockPos b, float inset, int r, int g, int bl, int a) {
-        float x0 = b.getX() + inset, y0 = b.getY() + inset, z0 = b.getZ() + inset;
-        float x1 = b.getX() + 1 - inset, y1 = b.getY() + 1 - inset, z1 = b.getZ() + 1 - inset;
+    /**
+     * A thin upright panel through the middle of block b, running along {@code along}: the shape a block of set net
+     * takes, with a brighter rim so the edges of the net read.
+     */
+    private static void slice(VertexConsumer vc, PoseStack.Pose p, BlockPos b, net.minecraft.core.Direction along, int r, int g, int bl, int a) {
+        boolean x = along.getAxis() == net.minecraft.core.Direction.Axis.X;
+        float half = 0.03f;
+        float x0 = b.getX() + (x ? 0.01f : 0.5f - half), x1 = b.getX() + (x ? 0.99f : 0.5f + half);
+        float z0 = b.getZ() + (x ? 0.5f - half : 0.01f), z1 = b.getZ() + (x ? 0.5f + half : 0.99f);
+        float y0 = b.getY() + 0.04f, y1 = b.getY() + 0.92f;
         Vec3[] c = {
             new Vec3(x0, y0, z0), new Vec3(x1, y0, z0), new Vec3(x1, y0, z1), new Vec3(x0, y0, z1),
             new Vec3(x0, y1, z0), new Vec3(x1, y1, z0), new Vec3(x1, y1, z1), new Vec3(x0, y1, z1)};
@@ -259,6 +267,10 @@ public final class AimOverlay {
         quad(vc, p, c[3], c[2], c[6], c[7], r, g, bl, a, a);
         quad(vc, p, c[0], c[3], c[7], c[4], r, g, bl, a, a);
         quad(vc, p, c[1], c[5], c[6], c[2], r, g, bl, a, a);
+        // the head rope along the top, a little stronger
+        float t = 0.025f;
+        Vec3 h0 = new Vec3(x0, y1 - t, z0), h1 = new Vec3(x1, y1 - t, z0), h2 = new Vec3(x1, y1 + t, z1), h3 = new Vec3(x0, y1 + t, z1);
+        quad(vc, p, h0, h1, h2, h3, r, g, bl, Math.min(255, a + 70), Math.min(255, a + 70));
     }
 
     /** A quad a-b-c-d; a and b take alphaA, c and d alphaB. */

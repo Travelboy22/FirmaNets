@@ -202,7 +202,16 @@ public class NetGameTests {
         SetNetBlockEntity part = h.getBlockEntity(new BlockPos(7, 4, 5));
         check(h, !part.isHead() && part.head() == head, "a middle block does not lead to the head");
 
-        // break the middle: the whole net comes down, water comes back, one net drops
+        check(h, new ItemStack(FNItems.SET_NET.get()).getMaxStackSize() == 16, "Set Nets should stack to 16");
+        // one block's worth of wear and a bit (70 catches): one Set Net is used up
+        try {
+            Field wear = SetNetBlockEntity.class.getDeclaredField("damage");
+            wear.setAccessible(true);
+            wear.setInt(head, SetNetBlockEntity.maxDamage() + 6);
+        } catch (ReflectiveOperationException e) {
+            h.fail(e.toString());
+        }
+        // break the middle: the whole net comes down, water comes back, its Set Nets drop
         h.getLevel().destroyBlock(h.absolutePos(new BlockPos(6, 3, 5)), true);
         for (int x = 3; x <= 8; x++) {
             for (int y = 2; y <= 4; y++) check(h, !h.getBlockState(new BlockPos(x, y, 5)).is(FNBlocks.SET_NET.get()), "net block left at x=" + x + " y=" + y);
@@ -212,7 +221,7 @@ public class NetGameTests {
         for (ItemEntity item : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(new BlockPos(0, 0, 0))).inflate(16))) {
             if (item.getItem().is(FNItems.SET_NET.get())) nets += item.getItem().getCount();
         }
-        check(h, nets == 18, "expected 18 Set Nets back, got " + nets);
+        check(h, nets == 17, "expected 17 Set Nets back (18 less one worn out), got " + nets);
         h.succeed();
     }
 

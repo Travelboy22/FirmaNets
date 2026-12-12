@@ -15,11 +15,12 @@ import dev.travelboy.firmanets.item.SetNetItem;
 public final class FNItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(FirmaNets.MOD_ID);
 
+    /** Catches each block of a placed set net takes before it is worn out (Set Nets stack, so this is not item durability). */
     public static final int SET_NET_DURABILITY = 64;
     public static final int CAST_NET_DURABILITY = 48;
 
     public static final DeferredItem<SetNetItem> SET_NET = ITEMS.register("set_net",
-        () -> new SetNetItem(FNBlocks.SET_NET.get(), new Item.Properties().durability(SET_NET_DURABILITY)));
+        () -> new SetNetItem(FNBlocks.SET_NET.get(), new Item.Properties().stacksTo(16)));
     public static final DeferredItem<CastNetItem> CAST_NET = ITEMS.register("cast_net",
         () -> new CastNetItem(new Item.Properties().durability(CAST_NET_DURABILITY)));
 

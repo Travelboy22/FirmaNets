@@ -197,8 +197,9 @@ public class SetNetBlockEntity extends BlockEntity {
     public int getDamage() { return damage; }
     public int rows() { return rowsFor(blocks()); }
 
+    /** Catches one block of net takes before it wears out. */
     public static int maxDamage() {
-        return FNItems.SET_NET.get().getDefaultInstance().getMaxDamage();
+        return FNItems.SET_NET_DURABILITY;
     }
 
     /** Wear a net can take before it tears: one Set Net's worth for each of its blocks. */
@@ -215,15 +216,17 @@ public class SetNetBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** The Set Nets this net turns back into, one per block, its wear shared out among them. */
+    /**
+     * The Set Nets this net turns back into: one per block, less one for every block's worth of wear it has taken
+     * ({@link #maxDamage()} catches), so taking a net down and stringing it again does not undo its wear.
+     */
     public List<ItemStack> toItems() {
-        int n = blocks();
-        List<ItemStack> out = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) {
-            ItemStack stack = new ItemStack(FNItems.SET_NET.get());
-            int share = damage / n + (i < damage % n ? 1 : 0);
-            if (share > 0) stack.setDamageValue(Math.min(share, stack.getMaxDamage()));
-            out.add(stack);
+        int n = Math.max(0, blocks() - damage / maxDamage());
+        List<ItemStack> out = new ArrayList<>();
+        while (n > 0) {
+            int c = Math.min(n, FNItems.SET_NET.get().getDefaultInstance().getMaxStackSize());
+            out.add(new ItemStack(FNItems.SET_NET.get(), c));
+            n -= c;
         }
         return out;
     }

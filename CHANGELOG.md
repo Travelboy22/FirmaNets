@@ -1,3 +1,11 @@
+# Firma Nets 1.5.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Set Nets stack** to 16. The item no longer has durability. Wear lives on the placed net, which tears after 64 catches for each of its blocks.
+- **Taking a net down** gives back one Set Net per block, less one for every 64 catches of wear it has taken, so stringing it again does not undo its wear. Mending with jute fiber on the placed net lowers its wear as before. The crafting-grid mending recipe is now for the cast net only.
+- **One-block nets face you:** a net strung with both ends on the same spot runs across the way you are looking.
+- **Placement preview:** the blocks a net will fill are shown as thin upright panels of net, the way it will hang, instead of whole cubes: white where it can go, red where it can't. The first end alone shows as a panel facing you.
+
 # Firma Nets 1.4.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

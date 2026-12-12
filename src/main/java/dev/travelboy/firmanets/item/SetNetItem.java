@@ -198,7 +198,7 @@ public class SetNetItem extends BlockItem {
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
 
-        Direction along = span.along() == null ? Direction.EAST : span.along();
+        Direction along = span.along() == null ? acrossView(player) : span.along();
         // the panel faces across the net
         Direction facing = along.getAxis() == Direction.Axis.X ? Direction.NORTH : Direction.EAST;
         BlockPos head = span.blocks().getFirst();
@@ -219,6 +219,11 @@ public class SetNetItem extends BlockItem {
         if (player != null) message(player, level, Component.translatable("firmanets.message.net_set", span.length(), span.height()));
         if (player == null) stack.shrink(1);
         return InteractionResult.CONSUME;
+    }
+
+    /** The way a one-block net runs: across the player's view, so it faces them. */
+    public static Direction acrossView(@Nullable Player player) {
+        return player != null && player.getDirection().getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
     }
 
     /** Sneak-use in the air forgets the first end. */

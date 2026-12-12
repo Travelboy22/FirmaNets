@@ -39,7 +39,7 @@
     {
       "type": "patchouli:text",
       "title": "Wear and Mending",
-      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it. Breaking any part takes the whole net down and gives back all its Set Nets, wear and all."
+      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing. $(item)Use$() jute fiber on it to mend it.$(br2)Breaking any part takes the whole net down and gives back its Set Nets, less one for every 64 fish it has worn through."
     }
   ],
   "extra_recipe_mappings": {
