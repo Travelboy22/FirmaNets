@@ -350,7 +350,7 @@ public class SetNetBlockEntity extends BlockEntity {
             if (depth < FNConfig.MIN_WATER_ABOVE.get()) continue;
             fishing.add(p);
             depths.add(depth);
-            rate += depthFactor(depth) * crowdingFactor(level, p);
+            rate += depthFactor(depth) * crowdingFactor(level, p) * currentFactor(level, p, level.getBlockState(p));
         }
         if (fishing.isEmpty()) return;
         if (water == WaterType.SALT) rate *= FNConfig.SALT_WATER_MULTIPLIER.get();
@@ -433,6 +433,27 @@ public class SetNetBlockEntity extends BlockEntity {
             if (!any) break;
         }
         return out;
+    }
+
+    /**
+     * How well a block of net faces the current: 1 for a net across the flow, or at a slant up to 45 degrees off it
+     * (TFC rivers often run diagonally), easing down to {@code alongCurrentMultiplier} for a net that lies along the
+     * flow, which fish swim past. Still water (lakes, the sea) has no current, and any net catches in full. The flow is
+     * read from the water around the block, since a net block keeps its water as plain water.
+     */
+    public static double currentFactor(Level level, BlockPos pos, BlockState state) {
+        Vec3 flow = Vec3.ZERO;
+        for (BlockPos p : new BlockPos[] {pos.north(), pos.south(), pos.east(), pos.west(), pos.above()}) {
+            if (level.getBlockState(p).getBlock() instanceof SetNetBlock) continue;
+            flow = flow.add(level.getFluidState(p).getFlow(level, p));
+        }
+        double len = flow.horizontalDistance();
+        if (len < 1e-3) return 1;
+        boolean acrossZ = !state.hasProperty(SetNetBlock.FACING) || state.getValue(SetNetBlock.FACING).getAxis() == Direction.Axis.Z;
+        // the net's face points along Z for a net running east-west, along X for one running north-south
+        double facing = Math.abs(acrossZ ? flow.z : flow.x) / len;
+        double min = FNConfig.ALONG_CURRENT_MULTIPLIER.get();
+        return min + (1 - min) * Math.min(1, facing * Math.sqrt(2));
     }
 
     private static double depthFactor(int depth) {

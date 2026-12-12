@@ -17,6 +17,7 @@ public final class FNConfig {
     public static final ModConfigSpec.IntValue FULL_DEPTH;
     public static final ModConfigSpec.DoubleValue SHALLOW_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue SALT_WATER_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue ALONG_CURRENT_MULTIPLIER;
     public static final ModConfigSpec.IntValue SHARE_RADIUS;
     public static final ModConfigSpec.DoubleValue SAME_NET_CROWDING;
     public static final ModConfigSpec.IntValue MAX_LENGTH;
@@ -55,6 +56,8 @@ public final class FNConfig {
             .defineInRange("shallowMultiplier", 1.0, 0.0, 1.0);
         SALT_WATER_MULTIPLIER = b.comment("Catch speed in salt water, against lakes and rivers. Default 0.5: one fish a day per block where fresh water gives two. Range 0.0 to 4.0.")
             .defineInRange("saltWaterMultiplier", 0.5, 0.0, 4.0);
+        ALONG_CURRENT_MULTIPLIER = b.comment("Catch speed of a net lying along a river's current instead of across it. Nets across the flow, or up to 45 degrees off it, catch in full; in between it eases down to this. Default 0.25. Range 0.0 to 1.0.")
+            .defineInRange("alongCurrentMultiplier", 0.25, 0.0, 1.0);
         SHARE_RADIUS = b.comment("Net blocks within this many blocks share the fish: a block with n blocks of other nets nearby catches 1/(n+1) as fast. Default 4. 0 turns sharing off. Range 0 to 16.")
             .defineInRange("shareRadius", 4, 0, 16);
         SAME_NET_CROWDING = b.comment("How much the blocks of one long net crowd each other, compared with blocks of another net (1.0). Above 0, a bigger net catches less than its size. Default 0 (every block of a net catches in full). Range 0.0 to 1.0.")

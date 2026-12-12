@@ -29,7 +29,7 @@
     {
       "type": "patchouli:text",
       "title": "How Fast",
-      "text": "Each block of net catches about two fish a day in a lake or river, and one a day in salt water. Fish that swim into it are caught too. Nights you sleep through still count.$(br2)Other nets close by share the same fish, so spread them out, or join them end to end into one."
+      "text": "Each block of net catches about two fish a day in a lake or river, and one a day in salt water. Fish that swim into it are caught too.$(br2)In a river, string it $(bold)across$() the current, or at a slant: a net lying along the flow catches a quarter as much. Nets close by share the same fish."
     },
     {
       "type": "patchouli:text",

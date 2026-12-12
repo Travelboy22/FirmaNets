@@ -77,6 +77,7 @@ public class SetNetItem extends BlockItem {
     @Nullable
     public static String problemAt(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof SetNetBlock) return "firmanets.message.net_here";
         if (!FNTags.isNetWater(level.getFluidState(pos)) || !state.canBeReplaced()) return "firmanets.message.needs_water";
         int need = FNConfig.MIN_WATER_ABOVE.get();
         if (WaterType.depthAbove(level, pos, need) < need) return "firmanets.message.too_shallow";
@@ -158,6 +159,12 @@ public class SetNetItem extends BlockItem {
         List<BlockPos> blocks = new ArrayList<>(length * height);
         for (int y = 0; y < height; y++) {
             for (int i = 0; i < length; i++) blocks.add(head.relative(step, i).above(y));
+        }
+        // nets never pass through one another
+        for (BlockPos b : blocks) {
+            if (level.getBlockState(b).getBlock() instanceof SetNetBlock) {
+                return new Span(blocks, length, height, along, Component.translatable("firmanets.message.net_in_way"));
+            }
         }
         for (int i = 0; i < length; i++) {
             BlockPos p = head.relative(step, i);

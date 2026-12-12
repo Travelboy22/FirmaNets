@@ -279,6 +279,51 @@ public class NetGameTests {
         h.succeed();
     }
 
+    /** A net can't be strung through another: the second one is refused and the first is left as it was. */
+    @GameTest(template = T)
+    public static void setNetsDoNotOverlap(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        giveNets(player, 20);
+        // one net running north-south
+        click(h, player, new BlockPos(5, 1, 3));
+        click(h, player, new BlockPos(5, 1, 8));
+        SetNetBlockEntity first = h.getBlockEntity(new BlockPos(5, 2, 3));
+        int before = netsIn(player);
+        // one running east-west straight across it
+        click(h, player, new BlockPos(3, 1, 5));
+        click(h, player, new BlockPos(8, 1, 5));
+        check(h, netsIn(player) == before, "a net was strung through another one");
+        check(h, first.blocks() == 6, "the first net changed: " + first.blocks() + " blocks");
+        check(h, !h.getBlockState(new BlockPos(3, 2, 5)).is(FNBlocks.SET_NET.get()), "part of the crossing net was placed");
+        h.succeed();
+    }
+
+    /** In a river, a net across the current catches in full, a slanted one too, and one along it far less. */
+    @GameTest(template = T)
+    public static void setNetFacesTheCurrent(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        BlockPos lo = h.absolutePos(new BlockPos(2, 2, 2)), hi = h.absolutePos(new BlockPos(9, 5, 9));
+        runCommand(h, "fill " + lo.getX() + " " + lo.getY() + " " + lo.getZ() + " " + hi.getX() + " " + hi.getY() + " " + hi.getZ()
+            + " tfc:fluid/river_water[flow=s]");
+        BlockPos at = new BlockPos(5, 2, 5);
+        // running east-west, across a current flowing south
+        h.setBlock(at, FNBlocks.SET_NET.get().defaultBlockState().setValue(SetNetBlock.FACING, Direction.NORTH));
+        double across = SetNetBlockEntity.currentFactor(h.getLevel(), h.absolutePos(at), h.getBlockState(at));
+        // running north-south, along it
+        h.setBlock(at, FNBlocks.SET_NET.get().defaultBlockState().setValue(SetNetBlock.FACING, Direction.EAST));
+        double along = SetNetBlockEntity.currentFactor(h.getLevel(), h.absolutePos(at), h.getBlockState(at));
+        check(h, across > 0.99, "a net across the current should catch in full, got " + across);
+        check(h, Math.abs(along - FNConfig.ALONG_CURRENT_MULTIPLIER.get()) < 0.01, "a net along the current should catch at alongCurrentMultiplier, got " + along);
+        // a slanted current (south-east): either way the net catches in full
+        runCommand(h, "fill " + lo.getX() + " " + lo.getY() + " " + lo.getZ() + " " + hi.getX() + " " + hi.getY() + " " + hi.getZ()
+            + " tfc:fluid/river_water[flow=se] replace tfc:fluid/river_water");
+        double slant = SetNetBlockEntity.currentFactor(h.getLevel(), h.absolutePos(at), h.getBlockState(at));
+        check(h, slant > 0.99, "a net 45 degrees to the current should catch in full, got " + slant);
+        h.succeed();
+    }
+
     /** A live fish that swims into a set net is caught in it, and the net draws it. */
     @GameTest(template = T)
     public static void setNetCatchesSwimmingFish(GameTestHelper h) throws Exception {
@@ -328,12 +373,19 @@ public class NetGameTests {
         Field last = SetNetBlockEntity.class.getDeclaredField("lastTick");
         last.setAccessible(true);
         last.setLong(net, Calendars.SERVER.getTicks() - FNConfig.CATCH_UP_CAP.get());
-        call(net, SetNetBlockEntity.class, "check", new Class<?>[] {ServerLevel.class}, h.getLevel());
+        // seasons are another test's job: with them off, the count depends only on the rate
+        double offSeason = FNConfig.OFF_SEASON_MULTIPLIER.get();
+        FNConfig.OFF_SEASON_MULTIPLIER.set(1.0);
+        try {
+            call(net, SetNetBlockEntity.class, "check", new Class<?>[] {ServerLevel.class}, h.getLevel());
+        } finally {
+            FNConfig.OFF_SEASON_MULTIPLIER.set(offSeason);
+        }
 
         int fish = 0;
         for (int i = 0; i < net.container().getContainerSize(); i++) fish += net.container().getItem(i).getCount();
-        // one block for three days at two a day: about 6, at least 3 with the 0.5 to 1.5 spread
-        check(h, fish >= 3 && fish <= 12, "expected about 6 fish from one block over three days, got " + fish);
+        // one block for three days at two a day: about 6, and one catch-up check spreads that 0.5 to 1.5 times
+        check(h, fish >= 3 && fish <= 9, "expected about 6 fish from one block over three days, got " + fish);
         check(h, net.getDamage() > 0, "net did not wear while catching");
         h.succeed();
     }

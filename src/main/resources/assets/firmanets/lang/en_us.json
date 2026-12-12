@@ -26,5 +26,7 @@
   "firmanets.message.net_set": "Set net strung: %s long, %s high",
   "firmanets.message.need_nets": "Needs %s Set Nets, you have %s",
   "firmanets.message.net_joined": "Joined into one net of %s blocks",
-  "firmanets.message.too_tall": "Too tall: %s blocks at most"
+  "firmanets.message.too_tall": "Too tall: %s blocks at most",
+  "firmanets.message.net_here": "A net is already there",
+  "firmanets.message.net_in_way": "Another net is in the way"
 }

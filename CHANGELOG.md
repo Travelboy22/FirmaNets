@@ -1,3 +1,9 @@
+# Firma Nets 1.8.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Nets facing the current:** in a flowing river, a net across the current catches in full, and so does one slanted up to 45 degrees to it (TFC rivers often run diagonally). A net lying along the flow catches at `alongCurrentMultiplier` (default 0.25), easing between. The flow is read from the water around each block. Still water (lakes, the sea) has no current, and any net catches in full there.
+- **No nets through nets:** stringing a net whose blocks would pass through another net is refused with "Another net is in the way". Picking a spot where a net already hangs says "A net is already there" instead of "A set net has to go in water".
+
 # Firma Nets 1.7.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed
