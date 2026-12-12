@@ -1,3 +1,19 @@
+# Firma Nets 1.1.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Set Net** is strung between two ends instead of placed one block at a time.
+  - Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to `maxLength` blocks apart (default 16). The net hangs at the first end's height, and every block of it needs net water with water above.
+  - Using the same spot twice makes a one-block net. Sneak-use in the air drops the first end. The first end is kept on the item and shown in its tooltip.
+  - While the first end is picked, a white outline shows the blocks the net will fill up to the spot you look at, red where it can't go.
+  - The whole net is one net: one catch, one wear value, and one Set Net item when taken down. Use on any block opens the whole catch, one row per two blocks, up to six rows. Sneak-use hauls all of it, and jute fiber on any block mends it. Breaking any block takes the whole net down. The catch and the Set Net (with its wear) drop there, and the other blocks go back to water.
+  - Each block of a net fishes. Blocks of the same net crowd each other at `sameNetCrowding` (default 0.25) of the weight of another net's blocks, so a longer net catches more, though not in full proportion.
+  - It is drawn as one curtain between a wooden stake at each end. It bellies most in the middle and is held still at the stakes, and a longer net bellies out further.
+- **Cast Net**: while winding up, a faint white arc runs from your hand along the path the net would fly if let go now. A ring shows where it would open. Only the thrower sees it.
+
+## Compatibility
+- Nets placed with 1.0.x load as one-block nets with their catch and wear.
+- Set nets no longer drop through their loot table; taking the net down drops it from code, once for the whole net.
+
 # Firma Nets 1.0.1 (Minecraft 1.21.1, NeoForge)
 
 ## Fixed

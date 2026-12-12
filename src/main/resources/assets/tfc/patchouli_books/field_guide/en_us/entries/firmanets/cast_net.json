@@ -9,7 +9,7 @@
       "type": "patchouli:spotlight",
       "item": "firmanets:cast_net",
       "title": "Cast Net",
-      "text": "A round net with sinkers on its edge, thrown from the shore or a boat.$(br2)$(item)Hold use$() to wind up and let go to throw. A longer wind-up throws farther, from about 4 to 12 blocks."
+      "text": "A round net with sinkers on its edge, thrown from the shore or a boat.$(br2)$(item)Hold use$() to wind up and let go to throw. A faint arc shows where it will land, and grows as you wind up, from about 4 to 12 blocks."
     },
     {
       "type": "patchouli:crafting",

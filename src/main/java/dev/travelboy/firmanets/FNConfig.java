@@ -17,6 +17,8 @@ public final class FNConfig {
     public static final ModConfigSpec.IntValue FULL_DEPTH;
     public static final ModConfigSpec.DoubleValue SHALLOW_MULTIPLIER;
     public static final ModConfigSpec.IntValue SHARE_RADIUS;
+    public static final ModConfigSpec.DoubleValue SAME_NET_CROWDING;
+    public static final ModConfigSpec.IntValue MAX_LENGTH;
     public static final ModConfigSpec.DoubleValue OFF_SEASON_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue KEEP_FRESH;
     public static final ModConfigSpec.IntValue MEND_PER_FIBER;
@@ -48,8 +50,12 @@ public final class FNConfig {
             .defineInRange("fullDepth", 3, 1, 32);
         SHALLOW_MULTIPLIER = b.comment("Catch speed of a net with only the minimum water above it. Default 0.5. Range 0.0 to 1.0.")
             .defineInRange("shallowMultiplier", 0.5, 0.0, 1.0);
-        SHARE_RADIUS = b.comment("Nets within this many blocks share the fish: each of n nets catches 1/n as fast. Default 4. 0 turns sharing off. Range 0 to 16.")
+        SHARE_RADIUS = b.comment("Net blocks within this many blocks share the fish: a block with n blocks of other nets nearby catches 1/(n+1) as fast. Default 4. 0 turns sharing off. Range 0 to 16.")
             .defineInRange("shareRadius", 4, 0, 16);
+        SAME_NET_CROWDING = b.comment("How much the blocks of one long net crowd each other, compared with blocks of another net (1.0). Lower makes long nets catch more. Default 0.25. Range 0.0 to 1.0.")
+            .defineInRange("sameNetCrowding", 0.25, 0.0, 1.0);
+        MAX_LENGTH = b.comment("Longest set net, in blocks, from one end to the other. Default 16. Range 1 to 64.")
+            .defineInRange("maxLength", 16, 1, 64);
         OFF_SEASON_MULTIPLIER = b.comment("Weight of a fish outside its months (TFC freshwater fish run from May to October, by hemisphere). Default 0.25. 0 means none out of season. Range 0.0 to 1.0.")
             .defineInRange("offSeasonMultiplier", 0.25, 0.0, 1.0);
         KEEP_FRESH = b.comment("Fish in a set net are still alive and do not decay; TFC decay starts when they are taken out. Default true.")

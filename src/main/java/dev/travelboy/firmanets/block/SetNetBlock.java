@@ -24,6 +24,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -46,15 +47,16 @@ import dev.travelboy.firmanets.FNTags;
 import dev.travelboy.firmanets.registry.FNBlockEntities;
 
 /**
- * The placed Set Net: an upright panel of netting with wooden floats along the top and stone sinkers along the
- * bottom, all inside one block.
+ * The placed Set Net: a curtain of netting with wooden floats along the top, stone sinkers along the bottom and a
+ * stake at each end.
  *
  * <p>Boat clearance: the block has no collision shape and keeps the water it was placed in (TFC fluid-logging,
  * fresh or salt), so to boats and swimmers the spot is plain water; {@link dev.travelboy.firmanets.item.SetNetItem}
  * only places it with water above, so it is never at the surface.
  *
- * <p>Use: right-click opens the 9-slot catch, sneak-right-click hauls it all into your inventory, and right-click
- * with jute fiber ({@code #firmanets:net_mending}) mends it.
+ * <p>A net is a straight line of these blocks between two ends ({@link SetNetBlockEntity} holds its shape). Use on
+ * any block of it opens the whole net's catch, sneak-use hauls it all into your inventory, and use with jute fiber
+ * ({@code #firmanets:net_mending}) mends it. Breaking any block takes down the whole net.
  */
 public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
     public static final MapCodec<SetNetBlock> CODEC = simpleCodec(SetNetBlock::new);
@@ -154,7 +156,8 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (!stack.is(FNTags.NET_MENDING)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        if (!(level.getBlockEntity(pos) instanceof SetNetBlockEntity net)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        SetNetBlockEntity net = headAt(level, pos);
+        if (net == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
         if (net.getDamage() <= 0) {
             player.displayClientMessage(Component.translatable("firmanets.message.not_worn"), true);
@@ -166,10 +169,18 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
         return ItemInteractionResult.CONSUME;
     }
 
+    /** The head of the net the block at pos belongs to (server side holds the catch), or null. */
+    @Nullable
+    private static SetNetBlockEntity headAt(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof SetNetBlockEntity part ? part.head() : null;
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof SetNetBlockEntity net)) return InteractionResult.PASS;
+        if (!(level.getBlockEntity(pos) instanceof SetNetBlockEntity)) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
+        SetNetBlockEntity net = headAt(level, pos);
+        if (net == null) return InteractionResult.CONSUME;
         if (player.isShiftKeyDown()) {
             int count = net.haulInto(player);
             player.displayClientMessage(count > 0
@@ -178,7 +189,9 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
             if (count > 0) level.playSound(null, pos, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.BLOCKS, 1f, 1f);
         } else if (player instanceof ServerPlayer sp) {
             net.refreshFreshness();
-            sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new ChestMenu(MenuType.GENERIC_9x1, id, inv, net.container(), 1),
+            int rows = net.rows();
+            MenuType<?> type = SetNetBlockEntity.menuFor(rows);
+            sp.openMenu(new SimpleMenuProvider((id, inv, p) -> new ChestMenu(type, id, inv, net.container(), rows),
                 Component.translatable("container.firmanets.set_net")));
             if (net.isTorn()) player.displayClientMessage(Component.translatable("firmanets.message.torn"), true);
         }
@@ -186,10 +199,36 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
     }
 
     @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide && player.getAbilities().instabuild) {
+            SetNetBlockEntity net = headAt(level, pos);
+            if (net != null) net.noItemDrop = true;
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    /**
+     * Taking down any block takes down the whole net: the catch and the Set Net item (with its wear) drop where the
+     * block was broken, and every other block of the net goes back to the water it was in.
+     */
+    @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof SetNetBlockEntity net) {
-            net.refreshFreshness();
-            Containers.dropContents(level, pos, net.container());
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            SetNetBlockEntity net = headAt(level, pos);
+            if (net != null && !net.dismantling) {
+                net.dismantling = true;
+                net.refreshFreshness();
+                Containers.dropContents(level, pos, net.container());
+                if (!net.noItemDrop) Block.popResource(level, pos, net.toItem());
+                for (BlockPos p : net.parts()) {
+                    if (p.equals(pos)) continue;
+                    BlockState there = level.getBlockState(p);
+                    if (!there.is(this)) continue;
+                    if (!(level.getBlockEntity(p) instanceof SetNetBlockEntity part) || !part.headPos().equals(net.getBlockPos())) continue;
+                    Fluid fluid = there.getValue(FLUID).getFluid();
+                    level.setBlock(p, fluid == Fluids.EMPTY ? Blocks.AIR.defaultBlockState() : fluid.defaultFluidState().createLegacyBlock(), Block.UPDATE_ALL);
+                }
+            }
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }

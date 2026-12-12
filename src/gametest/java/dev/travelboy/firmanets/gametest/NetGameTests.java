@@ -33,6 +33,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -40,6 +42,7 @@ import dev.travelboy.firmanets.FNConfig;
 import dev.travelboy.firmanets.FirmaNets;
 import dev.travelboy.firmanets.block.SetNetBlock;
 import dev.travelboy.firmanets.block.SetNetBlockEntity;
+import dev.travelboy.firmanets.item.SetNetItem;
 import dev.travelboy.firmanets.catching.CatchEntry;
 import dev.travelboy.firmanets.catching.CatchRoller;
 import dev.travelboy.firmanets.catching.CatchTable;
@@ -139,11 +142,63 @@ public class NetGameTests {
         h.succeed();
     }
 
+    /** A one-block net: both ends on the same spot. */
     private static void place(GameTestHelper h, Player player, BlockPos onTopOf) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        click(h, player, onTopOf);
+        click(h, player, onTopOf);
+    }
+
+    /** Uses the held Set Net on the top face of a block. */
+    private static void click(GameTestHelper h, Player player, BlockPos onTopOf) {
         BlockPos abs = h.absolutePos(onTopOf);
         Vec3 hit = Vec3.atCenterOf(abs).relative(Direction.UP, 0.5);
         FNItems.SET_NET.get().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, abs, false)));
+    }
+
+    /**
+     * A net strung between two ends is one net: every block between them, the head at the west end however it was
+     * strung, one catch for the whole net sized by its length, and breaking any block takes all of it down and gives
+     * back one Set Net. A diagonal second end is refused.
+     */
+    @GameTest(template = T)
+    public static void setNetSpansTwoEnds(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+
+        // diagonal: refused, the first end stays picked and nothing is placed
+        click(h, player, new BlockPos(3, 1, 7));
+        click(h, player, new BlockPos(5, 1, 8));
+        check(h, !h.getBlockState(new BlockPos(3, 2, 7)).is(FNBlocks.SET_NET.get()), "a diagonal net was placed");
+        check(h, SetNetItem.startOf(player.getMainHandItem(), h.getLevel()) != null, "the first end was lost after a refused second end");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+
+        // east end first, then the west end
+        click(h, player, new BlockPos(8, 1, 5));
+        click(h, player, new BlockPos(3, 1, 5));
+        for (int x = 3; x <= 8; x++) {
+            check(h, h.getBlockState(new BlockPos(x, 2, 5)).is(FNBlocks.SET_NET.get()), "no net block at x=" + x);
+        }
+        check(h, player.getMainHandItem().isEmpty(), "the Set Net was not used up");
+        SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
+        check(h, head.isHead() && head.length() == 6, "the west end is not the head of a 6-block net");
+        check(h, head.container().getContainerSize() == 27, "a 6-block net should hold 3 rows, got " + head.container().getContainerSize());
+        SetNetBlockEntity part = h.getBlockEntity(new BlockPos(7, 2, 5));
+        check(h, !part.isHead() && part.head() == head, "a middle block does not lead to the head");
+
+        // break the middle: the whole net comes down, water comes back, one net drops
+        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(6, 2, 5)), true);
+        for (int x = 3; x <= 8; x++) {
+            check(h, !h.getBlockState(new BlockPos(x, 2, 5)).is(FNBlocks.SET_NET.get()), "net block left at x=" + x);
+        }
+        check(h, h.getBlockState(new BlockPos(3, 2, 5)).getFluidState().isSource(), "water did not come back at the end");
+        int nets = 0;
+        for (ItemEntity item : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(new BlockPos(0, 0, 0))).inflate(16))) {
+            if (item.getItem().is(FNItems.SET_NET.get())) nets += item.getItem().getCount();
+        }
+        check(h, nets == 1, "expected one Set Net back, got " + nets);
+        h.succeed();
     }
 
     /** Boats and swimmers pass: the placed net has no collision in any water. */

@@ -1,0 +1,207 @@
+package dev.travelboy.firmanets.client;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+
+import dev.travelboy.firmanets.FNConfig;
+import dev.travelboy.firmanets.FirmaNets;
+import dev.travelboy.firmanets.entity.CastNetEntity;
+import dev.travelboy.firmanets.item.CastNetItem;
+import dev.travelboy.firmanets.item.SetNetItem;
+
+/**
+ * Aiming aids, seen only by the player using the net:
+ * <ul>
+ * <li>While winding up a Cast Net, a faint white arc runs from the hand along the path the net would fly if let go
+ * now, with a ring where it would open on the water. It grows as the wind-up grows.</li>
+ * <li>While holding a Set Net with its first end picked, that end is marked, and the blocks the net would fill up to
+ * the spot under the crosshair are shown: white where it can go, red where it can't.</li>
+ * </ul>
+ */
+@EventBusSubscriber(modid = FirmaNets.MOD_ID, value = Dist.CLIENT)
+public final class AimOverlay {
+    private static final int ARC_ALPHA = 120;
+
+    private AimOverlay() {}
+
+    @SubscribeEvent
+    static void onRenderLevel(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) return;
+        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Camera camera = event.getCamera();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+
+        pose.pushPose();
+        Vec3 cam = camera.getPosition();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        boolean drew = false;
+        if (player.isUsingItem() && player.getUseItem().getItem() instanceof CastNetItem && CastNetItem.netOf(player) == null) {
+            drawThrowArc(pose, buffers.getBuffer(RenderType.debugQuads()), mc, player, partial, cam);
+            drew = true;
+        } else {
+            ItemStack held = player.getMainHandItem().getItem() instanceof SetNetItem ? player.getMainHandItem()
+                : player.getOffhandItem().getItem() instanceof SetNetItem ? player.getOffhandItem() : ItemStack.EMPTY;
+            BlockPos start = held.isEmpty() ? null : SetNetItem.startOf(held, mc.level);
+            if (start != null) {
+                drawNetPreview(pose, buffers.getBuffer(RenderType.debugQuads()), mc, start);
+                drew = true;
+            }
+        }
+        pose.popPose();
+        if (drew) buffers.endBatch(RenderType.debugQuads());
+    }
+
+    // ---- Cast net ----
+
+    /** The path the net would fly if thrown now: the same launch and steps as {@link CastNetEntity}. */
+    static List<Vec3> throwPath(Level level, LocalPlayer player, float partial) {
+        int held = player.getTicksUsingItem();
+        float power = Math.min(1f, held / (float) FNConfig.FULL_WIND_UP_TICKS.get());
+        double min = FNConfig.THROW_MIN_RANGE.get();
+        double max = Math.max(min, FNConfig.THROW_MAX_RANGE.get());
+        Vec3 motion = CastNetEntity.launchVelocity(player.getViewYRot(partial), min + (max - min) * power);
+        Vec3 pos = player.getEyePosition(partial).add(0, -0.2, 0);
+        List<Vec3> path = new ArrayList<>();
+        path.add(pos);
+        for (int step = 0; step < 200; step++) {
+            Vec3 to = pos.add(motion);
+            BlockHitResult hit = level.clip(new ClipContext(pos, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, player));
+            if (hit.getType() == HitResult.Type.BLOCK) {
+                path.add(hit.getLocation());
+                break;
+            }
+            path.add(to);
+            pos = to;
+            motion = motion.scale(0.99).add(0, -0.05, 0);
+        }
+        return path;
+    }
+
+    private static void drawThrowArc(PoseStack pose, VertexConsumer vc, Minecraft mc, LocalPlayer player, float partial, Vec3 cam) {
+        List<Vec3> path = throwPath(mc.level, player, partial);
+        if (path.size() < 2) return;
+        // start at the hand rather than the eye, easing into the true path over the first blocks
+        Vec3 look = player.getViewVector(partial);
+        Vec3 up = new Vec3(0, 1, 0);
+        Vec3 right = look.cross(up);
+        right = right.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : right.normalize();
+        boolean rightHand = (player.getUsedItemHand() == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT);
+        Vec3 hand = player.getEyePosition(partial).add(look.scale(0.5)).add(right.scale(rightHand ? 0.32 : -0.32)).add(0, -0.32, 0);
+        Vec3 offset = hand.subtract(path.getFirst());
+        List<Vec3> pts = new ArrayList<>(path.size());
+        double run = 0;
+        for (int i = 0; i < path.size(); i++) {
+            if (i > 0) run += path.get(i).distanceTo(path.get(i - 1));
+            float w = NetDraw.smooth(0, 2.0f, (float) run);
+            pts.add(path.get(i).add(offset.scale(1 - w)));
+        }
+        // split the coarse tick steps into short pieces so the arc is smooth
+        List<Vec3> fine = new ArrayList<>();
+        for (int i = 0; i < pts.size() - 1; i++) {
+            Vec3 a = pts.get(i), b = pts.get(i + 1);
+            int n = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 0.25));
+            for (int k = 0; k < n; k++) fine.add(a.lerp(b, k / (double) n));
+        }
+        fine.add(pts.getLast());
+
+        PoseStack.Pose p = pose.last();
+        float half = 0.035f;
+        for (int i = 0; i < fine.size() - 1; i++) {
+            Vec3 a = fine.get(i), b = fine.get(i + 1);
+            Vec3 dir = b.subtract(a);
+            Vec3 toCam = cam.subtract(a);
+            Vec3 side = dir.cross(toCam);
+            if (side.lengthSqr() < 1e-9) continue;
+            side = side.normalize().scale(half);
+            // fade in from the hand
+            int alphaA = (int) (ARC_ALPHA * Math.min(1, i / 6f)), alphaB = (int) (ARC_ALPHA * Math.min(1, (i + 1) / 6f));
+            quad(vc, p, a.subtract(side), a.add(side), b.add(side), b.subtract(side), 255, 255, 255, alphaA, alphaB);
+        }
+        // where it lands: a ring the size of the opened net, if it lands on water
+        Vec3 land = path.getLast();
+        BlockPos landPos = BlockPos.containing(land.add(0, -0.01, 0));
+        boolean water = dev.travelboy.firmanets.FNTags.isNetWater(mc.level.getFluidState(landPos));
+        ring(vc, p, land.add(0, 0.02, 0), FNConfig.CAST_RADIUS.get().floatValue(), water ? 255 : 255, water ? 255 : 170, water ? 255 : 170, 90);
+    }
+
+    private static void ring(VertexConsumer vc, PoseStack.Pose p, Vec3 c, float r, int red, int green, int blue, int alpha) {
+        int n = 40;
+        float w = 0.07f;
+        for (int i = 0; i < n; i++) {
+            float a0 = i / (float) n * Mth.TWO_PI, a1 = (i + 1) / (float) n * Mth.TWO_PI;
+            Vec3 o0 = c.add(Mth.cos(a0) * r, 0, Mth.sin(a0) * r), o1 = c.add(Mth.cos(a1) * r, 0, Mth.sin(a1) * r);
+            Vec3 i0 = c.add(Mth.cos(a0) * (r - w), 0, Mth.sin(a0) * (r - w)), i1 = c.add(Mth.cos(a1) * (r - w), 0, Mth.sin(a1) * (r - w));
+            quad(vc, p, i0, o0, o1, i1, red, green, blue, alpha, alpha);
+        }
+    }
+
+    // ---- Set net ----
+
+    private static void drawNetPreview(PoseStack pose, VertexConsumer vc, Minecraft mc, BlockPos start) {
+        PoseStack.Pose p = pose.last();
+        BlockPos target = null;
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos at = hit.getBlockPos();
+            target = mc.level.getBlockState(at).canBeReplaced() ? at : at.relative(hit.getDirection());
+        }
+        if (target != null) {
+            SetNetItem.Span span = SetNetItem.spanFor(mc.level, start, target);
+            boolean ok = span.problem() == null;
+            for (BlockPos b : span.blocks()) {
+                boolean good = ok || SetNetItem.problemAt(mc.level, b) == null;
+                box(vc, p, b, 0.06f, 255, good ? 255 : 120, good ? 255 : 120, ok ? 70 : 60);
+            }
+            if (span.blocks().isEmpty()) box(vc, p, target, 0.06f, 255, 120, 120, 60);
+        }
+        // the first end, a little stronger
+        box(vc, p, start, 0.03f, 255, 255, 255, 110);
+    }
+
+    private static void box(VertexConsumer vc, PoseStack.Pose p, BlockPos b, float inset, int r, int g, int bl, int a) {
+        float x0 = b.getX() + inset, y0 = b.getY() + inset, z0 = b.getZ() + inset;
+        float x1 = b.getX() + 1 - inset, y1 = b.getY() + 1 - inset, z1 = b.getZ() + 1 - inset;
+        Vec3[] c = {
+            new Vec3(x0, y0, z0), new Vec3(x1, y0, z0), new Vec3(x1, y0, z1), new Vec3(x0, y0, z1),
+            new Vec3(x0, y1, z0), new Vec3(x1, y1, z0), new Vec3(x1, y1, z1), new Vec3(x0, y1, z1)};
+        quad(vc, p, c[0], c[1], c[2], c[3], r, g, bl, a, a);
+        quad(vc, p, c[4], c[7], c[6], c[5], r, g, bl, a, a);
+        quad(vc, p, c[0], c[4], c[5], c[1], r, g, bl, a, a);
+        quad(vc, p, c[3], c[2], c[6], c[7], r, g, bl, a, a);
+        quad(vc, p, c[0], c[3], c[7], c[4], r, g, bl, a, a);
+        quad(vc, p, c[1], c[5], c[6], c[2], r, g, bl, a, a);
+    }
+
+    /** A quad a-b-c-d; a and b take alphaA, c and d alphaB. */
+    private static void quad(VertexConsumer vc, PoseStack.Pose p, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int r, int g, int bl, int alphaA, int alphaB) {
+        vc.addVertex(p, (float) a.x, (float) a.y, (float) a.z).setColor(r, g, bl, alphaA);
+        vc.addVertex(p, (float) b.x, (float) b.y, (float) b.z).setColor(r, g, bl, alphaA);
+        vc.addVertex(p, (float) c.x, (float) c.y, (float) c.z).setColor(r, g, bl, alphaB);
+        vc.addVertex(p, (float) d.x, (float) d.y, (float) d.z).setColor(r, g, bl, alphaB);
+    }
+}

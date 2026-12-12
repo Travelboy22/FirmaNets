@@ -2,7 +2,7 @@
 
 Fishing nets for TerraFirmaCraft that catch fish.
 
-- The **Set Net** is placed under the water and fills with the fish that live there: by water type, climate, season and depth. It keeps catching while you are away.
+- The **Set Net** is strung under the water between two ends you pick, and fills with the fish that live there: by water type, climate, season and depth. It keeps catching while you are away.
 - Boats pass over set nets without touching them. That includes vanilla boats, TFC boats and the boats of Firma: Civilization.
 - The **Cast Net** is thrown from the shore or a boat. It scoops up the fish where it lands.
 
@@ -26,8 +26,11 @@ N N N
 R R R
 ```
 
-**Placing it**
-- It goes into water, and needs at least one block of water above it, so it is always below the surface.
+**Stringing it**
+- Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). The net hangs at the first end's height.
+- While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net; sneak-use in the air to start over.
+- Every block of it must be in water with at least one block of water above, so it is always below the surface.
+- It is one net: breaking any block takes all of it down and gives back the Set Net with its wear, and its catch.
 - It has no collision and keeps the water it was placed in, fresh or salt. Boats, swimmers and fish move through it as if it were plain water.
 
 **What it catches**
@@ -40,11 +43,11 @@ R R R
 
 **How fast it catches**
 - Full speed is about one fish every 2 in-game hours, with three or more blocks of water above the net. With only one block above, it catches half as fast.
-- Nets within 4 blocks of each other share the fish: each of n nets catches 1/n as fast.
+- Each block of a net fishes. Blocks of other nets within 4 blocks share the fish: a block with n of them nearby catches 1/(n+1) as fast. Blocks of the same net count a quarter as much, so a longer net catches more, though not in full proportion.
 - Time away counts. When the chunk loads again, the net catches up on the time that passed, up to three days by default.
 
 **Using it**
-- Use: opens the 9-slot catch. Sneak-use: hauls all of it into your inventory.
+- Use on any block of the net opens the whole catch: one row of 9 per two blocks of net, up to six rows. Sneak-use: hauls all of it into your inventory.
 - Fish in the net are alive and do not decay. TFC decay starts when you take them out.
 - A full net stops catching.
 
@@ -64,7 +67,7 @@ R F R
 ```
 
 **Throwing it**
-- Hold use to wind up and let go to throw. It goes 4 to 12 blocks, depending on the wind-up (a full wind-up is 1 second).
+- Hold use to wind up and let go to throw. It goes 4 to 12 blocks, depending on the wind-up (a full wind-up is 1 second). While you wind up, a faint white arc shows where it will land.
 - It flies in an arc on a rope. Where it meets water, it opens and sinks for 1.5 seconds, then closes.
 
 **What it catches**
@@ -93,6 +96,8 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.fullDepth` | 3 | Depth for full speed |
 | `set_net.shallowMultiplier` | 0.5 | Speed at the minimum depth |
 | `set_net.shareRadius` | 4 | Radius in which nets share fish; 0 turns sharing off |
+| `set_net.sameNetCrowding` | 0.25 | How much blocks of one net crowd each other, against 1.0 for another net |
+| `set_net.maxLength` | 16 | Longest set net, in blocks |
 | `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months; also lowers the catch rate in step |
 | `set_net.keepFresh` | true | Fish in a set net don't decay |
 | `set_net.mendPerFiber` | 16 | Durability per jute fiber |

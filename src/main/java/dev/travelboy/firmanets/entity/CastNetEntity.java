@@ -74,11 +74,16 @@ public class CastNetEntity extends Projectile {
 
     /** Sets the throw so it lands roughly {@code range} blocks away (30 degree launch, drag ignored). */
     public void throwToward(float yaw, double range) {
+        setDeltaMovement(launchVelocity(yaw, range));
+    }
+
+    /** The launch velocity for a throw toward yaw that lands roughly range blocks away; the aim arc uses it too. */
+    public static Vec3 launchVelocity(float yaw, double range) {
         double angle = Math.toRadians(30);
         double speed = Math.sqrt(range * 0.05 / Math.sin(2 * angle));
         double horizontal = speed * Math.cos(angle);
         float yawRad = yaw * Mth.DEG_TO_RAD;
-        setDeltaMovement(-Mth.sin(yawRad) * horizontal, speed * Math.sin(angle), Mth.cos(yawRad) * horizontal);
+        return new Vec3(-Mth.sin(yawRad) * horizontal, speed * Math.sin(angle), Mth.cos(yawRad) * horizontal);
     }
 
     @Override

@@ -9,12 +9,17 @@
       "type": "patchouli:spotlight",
       "item": "firmanets:set_net",
       "title": "Set Net",
-      "text": "A $(thing)Set Net$() is left in the water and catches fish by itself, even while you are far away.$(br2)It must go $(bold)under$() the water, with at least one block of water above it. Boats pass over it untouched."
+      "text": "A $(thing)Set Net$() is strung across the water and catches fish by itself, even while you are far away.$(br2)It hangs $(bold)under$() the water, with at least one block of water above it, so boats pass over it untouched."
     },
     {
       "type": "patchouli:crafting",
       "recipe": "firmanets:set_net",
       "text": "Lumber floats on top, a row of $(thing)Jute Nets$(), and loose rocks as sinkers."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Stringing a Net",
+      "text": "$(item)Use$() the net on the spot for one end, then on the spot for the other end. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart, and the net hangs at the first end's height.$(br2)A white outline shows where it will go. Use the same spot twice for a short net; $(item)sneak-use$() in the air to start over."
     },
     {
       "type": "patchouli:text",
@@ -24,17 +29,17 @@
     {
       "type": "patchouli:text",
       "title": "Depth and Crowding",
-      "text": "A net catches best with three or more blocks of water above it, and half as fast with only one. Cod are only found in deep water.$(br2)Nets close together share the same fish, so spread them out."
+      "text": "A net catches best with three or more blocks of water above it, and half as fast with only one. Cod are only found in deep water.$(br2)A longer net catches more, though not in full proportion. Other nets close by share the same fish, so spread them out."
     },
     {
       "type": "patchouli:text",
       "title": "Taking the Catch",
-      "text": "$(item)Use$() the net to open its catch. $(item)Sneak-use$() to haul it all in at once.$(br2)Fish in the net are still alive and do not spoil until you take them out.$(br2)A full net stops catching."
+      "text": "$(item)Use$() any part of the net to open the whole net's catch: a longer net holds more. $(item)Sneak-use$() to haul it all in at once.$(br2)Fish in the net are still alive and do not spoil until you take them out. A full net stops catching."
     },
     {
       "type": "patchouli:text",
       "title": "Wear and Mending",
-      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it, or put a net and jute fiber together in a crafting grid. Breaking a net keeps its wear."
+      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it, or put a net and jute fiber together in a crafting grid. Breaking any part takes the whole net down and gives it back, wear and all."
     }
   ],
   "extra_recipe_mappings": {
