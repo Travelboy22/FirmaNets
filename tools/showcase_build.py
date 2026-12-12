@@ -67,24 +67,40 @@ def net(x, z, length, height, along, fluid):
             else:
                 c(f"setblock {P(x + dx * i, -5 + y, z + dz * i)} {state}{{Head:[I;{-dx * i},{-y},{-dz * i}]}}")
 
+def shaped_net(cells, facing, fluid):
+    """One set net of any shape, from (x, y, z) cells (y relative to the bed row, 0 = the bottom water block).
+    The head is the lowest, then westmost, then northmost cell and lists every cell; the others point to it."""
+    cells = sorted(cells, key=lambda c: (c[1], c[0], c[2]))
+    hx, hy, hz = cells[0]
+    flat = ",".join(f"{x - hx},{y - hy},{z - hz}" for x, y, z in cells)
+    state = f"firmanets:set_net[facing={facing},fluid={fluid}]"
+    for x, y, z in cells:
+        if (x, y, z) == (hx, hy, hz):
+            c(f"setblock {P(x, -5 + y, z)} {state}{{Members:[I;{flat}]}}")
+        else:
+            c(f"setblock {P(x, -5 + y, z)} {state}{{Head:[I;{hx - x},{hy - y},{hz - z}]}}")
+
 net(1, 9, 9, 3, "east", "water")         # a gill net across the whole lake, 3 high: any boat in the lane crosses it
 net(16, 9, 5, 3, "east", "water")        # bank to bank across the river
 net(30, 2, 9, 2, "south", "salt_water")  # down the length of the tidal pool, 2 high
+# a stepped net across the south of the lake: a low run on the bed and a tall stretch by the east bank, one net
+shaped_net([(x, 0, 22) for x in range(1, 6)] + [(x, y, 22) for x in range(6, 10) for y in range(3)], "north", "water")
 
 # Catches dropped by nets the fills replaced (on a rebuild).
 c(f"kill @e[type=minecraft:item,x={X0 + W0},y={Y0 - 10},z={Z0 + N0},dx={W1 - W0},dy=40,dz={N1 - N0}]")
 
 # Live fish for the cast net.
 for i in range(4):
-    c(f"summon tfc:bluegill {P(3 + i, -3, 18 + i)}")
+    c(f"summon tfc:bluegill {P(3 + i, -3, 14 + i)}")
 # Signs at the north end of each water, facing the spawn. Catches are what this spot's climate gives.
 sign(5, -9, ["Lake net", "Bass, bluegill,", "crappie, tilapia", "and gudgeon"])
 sign(2, -9, ["Boat lane", "Row south: boats", "pass over the", "net below"])
-sign(18, -9, ["River net", "Lake fish and", "crayfish. It", "bellies downstream"])
+sign(18, -9, ["River net", "Across the flow:", "full catch. Along", "it: a quarter"])
 sign(30, -1, ["Salt water net", "Lobster and", "pufferfish in", "this climate"])
 sign(13, 4, ["Cast Net", "Hold use: aim", "with the arc,", "let go to throw"], rot=12)
-sign(13, 9, ["Set Net", "Use on one end,", "then the other.", "1 per block"], rot=12)
+sign(13, 9, ["Set Net", "Use one end, then", "the other. Punch", "to start over"], rot=12)
 sign(13, 14, ["Taking the catch", "Use: see it all", "Sneak use: haul", "Jute fiber mends"], rot=12)
+sign(13, 22, ["Stepped net", "Pieces that", "touch join", "into one net"], rot=12)
 
 # Rowboat at the north end of the lane, pointing south.
 c(f"function firmanets_showcase:boat")

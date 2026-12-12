@@ -108,7 +108,7 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.maxNetBlocks` | 64 | Most blocks in one net |
 | `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months; also lowers the catch rate in step |
 | `set_net.keepFresh` | true | Fish in a set net don't decay |
-| `set_net.mendPerFiber` | 16 | Durability per jute fiber |
+| `set_net.mendPerFiber` | 16 | Wear one jute fiber mends on a placed set net, or durability on a cast net |
 | `cast_net.throwMinRange` / `throwMaxRange` | 4 / 12 | Throw distance in blocks |
 | `cast_net.fullWindUpTicks` | 20 | Wind-up ticks for full range |
 | `cast_net.radius` | 2.5 | Radius of the opened net |
@@ -118,7 +118,7 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `cast_net.cooldown` | 40 | Ticks after hauling in |
 | `cast_net.autoHaulTicks` | 1200 | Ticks before an abandoned net hauls itself in |
 
-Durability (set net 64, cast net 48) is fixed at registration. To change it, use KubeJS item modification (`maxDamage`).
+The cast net's durability (48) is fixed at registration; change it with KubeJS item modification (`maxDamage`). Set Nets have no item durability: a placed net tears after 64 catches per block. Set Nets stack to 32 through a TFC item size (`data/firmanets/tfc/item_size/set_net.json`, large and light), which a datapack can override.
 
 ### Catch table: `data/<namespace>/tfc_catch/*.json`
 
@@ -180,7 +180,7 @@ The defaults follow TFC's biome spawn lists. `tools/gen_catch.py` writes them.
 - Firma Nets posts `dev.travelboy.firmanets.api.NetCatchEvent` on the NeoForge event bus, on the server.
   - **When:** every time a set net catches, and when a cast net is hauled in with fish.
   - **Reading it:** `getLevel()`, `getPos()`, `getMethod()` (`"set_net"` or `"cast_net"`), `getPlayer()` (the thrower; null for a set net), and `getItems()`, a mutable list.
-  - **Changing it:** add to, remove from or change the item list. Cancel the event to catch nothing; a cancelled set-net catch costs no durability.
+  - **Changing it:** add to, remove from or change the item list. Cancel the event to catch nothing; a cancelled set-net catch costs no wear.
 - KubeJS is not required. With KubeJS installed, use `NativeEvents`:
 
 ```js
