@@ -1,3 +1,10 @@
+# Firma Nets 1.2.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Cast Net aim:** the arc is now a dashed line whose dashes flow from your hand toward the landing spot. Over water, a second dashed line runs down through the water to where the net will settle, with a fainter ring for its weighted rim on the bed. The underwater part is drawn through the water surface.
+- **Cast Net catch:** fish caught by the net now stay in it, drawn with their own models (or the item, for a catch with no creature such as shellfish) inside the drawn-up pouch, twitching against the mesh.
+- **Cast Net haul:** using the net again now reels it in instead of handing the catch over at once. The pouch comes up out of the water and along the line to you, and the catch goes into your inventory when it arrives (or after 5 seconds, whatever is in the way).
+
 # Firma Nets 1.1.1 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

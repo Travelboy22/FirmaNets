@@ -67,7 +67,7 @@ R F R
 ```
 
 **Throwing it**
-- Hold use to wind up and let go to throw. It goes 4 to 12 blocks, depending on the wind-up (a full wind-up is 1 second). While you wind up, a faint white arc shows where it will land.
+- Hold use to wind up and let go to throw. It goes 4 to 12 blocks, depending on the wind-up (a full wind-up is 1 second). While you wind up, a dashed white arc shows where it will land, and a line runs down through the water to where it will settle.
 - It flies in an arc on a rope. Where it meets water, it opens and sinks for 1.5 seconds, then closes.
 
 **What it catches**
@@ -75,7 +75,7 @@ R F R
 - Plus a 50% chance of one fish from the catch table for that spot, so a throw is not wasted where no fish swim.
 
 **Hauling it in**
-- Use again to haul it in. The fish go to your inventory, then there is a 2-second cooldown.
+- Use again to reel it in. The pouch, with the caught fish drawn inside it, comes up out of the water and along the line to you. The fish go to your inventory when it arrives, then there is a 2-second cooldown.
 - A haul with fish in it costs one durability (48 in total). The net stops one short of breaking: it is torn and has to be mended with jute fiber in a crafting grid.
 - A net left in the water for a minute, or left 48 blocks behind, hauls itself in.
 

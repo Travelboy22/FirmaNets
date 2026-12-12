@@ -9,7 +9,7 @@
       "type": "patchouli:spotlight",
       "item": "firmanets:cast_net",
       "title": "Cast Net",
-      "text": "A round net with sinkers on its edge, thrown from the shore or a boat.$(br2)$(item)Hold use$() to wind up and let go to throw. A faint arc shows where it will land, and grows as you wind up, from about 4 to 12 blocks."
+      "text": "A round net with sinkers on its edge, thrown from the shore or a boat.$(br2)$(item)Hold use$() to wind up and let go to throw. A dashed arc shows where it will land and a line runs down to where it will settle. It throws from about 4 to 12 blocks."
     },
     {
       "type": "patchouli:crafting",
@@ -19,7 +19,7 @@
     {
       "type": "patchouli:text",
       "title": "Hauling In",
-      "text": "The net opens and sinks where it lands, then closes on the fish swimming inside it, up to four. Now and then it brings up a fish you did not see.$(br2)$(item)Use$() the net again to haul it in. Each haul with fish in it wears the net; mend it with jute fiber in a crafting grid."
+      "text": "The net opens and sinks where it lands, then closes on the fish swimming inside it, up to four. Now and then it brings up a fish you did not see.$(br2)$(item)Use$() the net again to reel it in, fish and all. Each haul with fish in it wears the net; mend it with jute fiber in a crafting grid."
     }
   ],
   "extra_recipe_mappings": {

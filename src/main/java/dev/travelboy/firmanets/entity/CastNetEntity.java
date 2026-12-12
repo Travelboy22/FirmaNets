@@ -42,16 +42,24 @@ import dev.travelboy.firmanets.registry.FNItems;
  * A thrown Cast Net. It flies in an arc, and where it meets water it opens and sinks for {@code sinkTicks}, then
  * closes on every live fish ({@code #firmanets:cast_net_catchable}) within {@code radius}, up to {@code maxFish},
  * plus a {@code tableChance} roll of the catch table for the spot. It then waits on the bottom until its thrower
- * hauls it in (use the Cast Net again), which hands over the catch and costs one durability if anything was caught.
+ * hauls it in (use the Cast Net again): the net is reeled up and back along the line with the caught fish in it,
+ * and hands over the catch when it reaches the thrower, costing one durability if anything was caught.
  *
  * <p>Not saved with the world: a net left out when its thrower logs off, dies, goes 48 blocks away or waits
  * {@code autoHaulTicks} is hauled in (or dropped) at once.
  */
 public class CastNetEntity extends Projectile {
-    public static final int FLYING = 0, SINKING = 1, CLOSED = 2, ON_LAND = 3;
+    public static final int FLYING = 0, SINKING = 1, CLOSED = 2, ON_LAND = 3, REELING = 4;
+    /** Most caught fish drawn in the net. */
+    public static final int MAX_SHOWN = 8;
     /** How far the weighted rim of a spread net hangs below its middle (the renderer draws it so). */
     public static final double RIM_DROP = 0.6;
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(CastNetEntity.class, EntityDataSerializers.INT);
+    /**
+     * What the closed net holds, for drawing it: a list "Shown" of strings, "e:<entity type>" for a fish model and
+     * "i:<item>" for a catch with no creature of its own (shellfish, say).
+     */
+    private static final EntityDataAccessor<CompoundTag> SHOWN = SynchedEntityData.defineId(CastNetEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     private final List<ItemStack> caught = new ArrayList<>();
     private int stateTicks;
@@ -60,6 +68,8 @@ public class CastNetEntity extends Projectile {
     private int lastClientState = -1;
     /** Client only: how far the net has turned. A thrown net spins open in flight and the spin dies away as it sinks. */
     public float clientSpin, clientSpinO;
+    /** Client only: stand-in creatures, never added to the world, used to draw the caught fish in the net. */
+    public final java.util.Map<String, Entity> clientModels = new java.util.HashMap<>();
 
     public CastNetEntity(EntityType<? extends CastNetEntity> type, Level level) {
         super(type, level);
@@ -89,10 +99,30 @@ public class CastNetEntity extends Projectile {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(STATE, FLYING);
+        builder.define(SHOWN, new CompoundTag());
     }
 
     public int getState() {
         return entityData.get(STATE);
+    }
+
+    /** The catch to draw in the net (see {@link #SHOWN}). */
+    public List<String> getShown() {
+        net.minecraft.nbt.ListTag list = entityData.get(SHOWN).getList("Shown", net.minecraft.nbt.Tag.TAG_STRING);
+        List<String> out = new ArrayList<>(list.size());
+        for (int i = 0; i < list.size(); i++) out.add(list.getString(i));
+        return out;
+    }
+
+    private void setShown(List<String> shown) {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (String e : shown) {
+            if (list.size() >= MAX_SHOWN) break;
+            list.add(net.minecraft.nbt.StringTag.valueOf(e));
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put("Shown", list);
+        entityData.set(SHOWN, tag);
     }
 
     private void setState(int state) {
@@ -120,6 +150,7 @@ public class CastNetEntity extends Projectile {
         switch (getState()) {
             case FLYING -> tickFlying();
             case SINKING -> tickSinking();
+            case REELING -> tickReeling();
             default -> setDeltaMovement(Vec3.ZERO);
         }
     }
@@ -141,7 +172,7 @@ public class CastNetEntity extends Projectile {
             discard();
             return false;
         }
-        if (distanceToSqr(player) > 48 * 48 || tickCount > FNConfig.CAST_AUTO_HAUL_TICKS.get()) {
+        if (getState() != REELING && (distanceToSqr(player) > 48 * 48 || tickCount > FNConfig.CAST_AUTO_HAUL_TICKS.get())) {
             haul();
             return false;
         }
@@ -193,16 +224,21 @@ public class CastNetEntity extends Projectile {
             e -> e.isAlive() && e.getType().is(FNTags.CAST_NET_CATCHABLE) && inNetWater(level, e));
         fish.sort(Comparator.comparingDouble(this::distanceToSqr));
         int max = FNConfig.CAST_MAX_FISH.get();
+        List<String> shown = new ArrayList<>();
         for (int i = 0; i < Math.min(max, fish.size()); i++) {
             LivingEntity f = fish.get(i);
             caught.addAll(CatchRoller.lootOf(level, f, player));
+            shown.add("e:" + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(f.getType()));
             f.discard();
         }
         BlockPos at = blockPosition();
         WaterType water = WaterType.at(level, at);
         if (water != null && random.nextDouble() < FNConfig.CAST_TABLE_CHANCE.get()) {
-            caught.addAll(CatchRoller.roll(level, at, CatchRoller.CAST_NET, water, WaterType.depthAbove(level, at, 64), random, player));
+            List<ItemStack> extra = CatchRoller.roll(level, at, CatchRoller.CAST_NET, water, WaterType.depthAbove(level, at, 64), random, player);
+            caught.addAll(extra);
+            for (ItemStack stack : extra) shown.add(shownFor(stack));
         }
+        setShown(shown);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.FISH_SWIM, SoundSource.PLAYERS, 0.6f, 1f);
     }
 
@@ -215,11 +251,64 @@ public class CastNetEntity extends Projectile {
             || FNTags.isNetWater(level.getFluidState(BlockPos.containing(e.getBoundingBox().getCenter())));
     }
 
-    /** Server: pulls the net back to its thrower with whatever it holds. */
+    /**
+     * How a catch from the table is drawn: the creature it comes from when there is one (TFC's raw fish items
+     * {@code tfc:food/<fish>} come from the {@code tfc:<fish>} creature), otherwise the item itself.
+     */
+    private static String shownFor(ItemStack stack) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String path = key.getPath().startsWith("food/") ? key.getPath().substring(5) : key.getPath();
+        var creature = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(key.getNamespace(), path);
+        if (net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(creature)) return "e:" + creature;
+        if (key.getNamespace().equals("minecraft") && path.equals("pufferfish")) return "e:minecraft:pufferfish";
+        return "i:" + key;
+    }
+
+    /** Server: starts pulling the net back to its thrower; the catch is handed over when it arrives. */
     public void haul() {
-        if (level().isClientSide || isRemoved()) return;
+        if (level().isClientSide || isRemoved() || getState() == REELING) return;
         if (getState() == SINKING) close();
-        if (getOwner() instanceof Player player && level() instanceof ServerLevel level) {
+        if (getOwner() instanceof Player) {
+            setState(REELING);
+            setNoGravity(true);
+            level().playSound(null, getX(), getY(), getZ(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.8f);
+        } else {
+            dropCatch();
+            discard();
+        }
+    }
+
+    /** Where a reeled-in net is pulled to: just in front of the thrower, at chest height. */
+    private static Vec3 reelTarget(Player player) {
+        return player.getEyePosition().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(0.6)).add(0, -0.6, 0);
+    }
+
+    /**
+     * Server: the net comes up out of the water and along the line to the thrower, faster as it comes, and hands
+     * over its catch when it reaches them (or after a few seconds, whatever is in the way).
+     */
+    private void tickReeling() {
+        if (level().isClientSide || !(getOwner() instanceof Player player)) return;
+        Vec3 target = reelTarget(player);
+        Vec3 to = target.subtract(position());
+        double dist = to.length();
+        if (dist < 0.9 || stateTicks > 100) {
+            deliver(player);
+            return;
+        }
+        double speed = Math.min(0.9, 0.18 + 0.03 * stateTicks);
+        Vec3 step = to.scale(Math.min(1, speed / dist));
+        // still under water: come up before coming in, as a hauled net does
+        if (FNTags.isNetWater(level().getFluidState(blockPosition())) || FNTags.isNetWater(level().getFluidState(blockPosition().above()))) {
+            step = new Vec3(step.x * 0.35, Math.max(step.y, 0.22), step.z * 0.35);
+        }
+        setDeltaMovement(step);
+        setPos(getX() + step.x, getY() + step.y, getZ() + step.z);
+    }
+
+    /** Server: the net has reached its thrower: hands over the catch. */
+    private void deliver(Player player) {
+        if (level() instanceof ServerLevel level) {
             if (!caught.isEmpty()) {
                 NetCatchEvent event = NeoForge.EVENT_BUS.post(new NetCatchEvent(level, blockPosition(), CatchRoller.CAST_NET, player, caught));
                 if (event.isCanceled()) caught.clear();
@@ -236,7 +325,7 @@ public class CastNetEntity extends Projectile {
                 ? Component.translatable("firmanets.message.cast_caught", count)
                 : Component.translatable("firmanets.message.cast_empty"), true);
             player.getCooldowns().addCooldown(FNItems.CAST_NET.get(), FNConfig.CAST_COOLDOWN.get());
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.PLAYERS, 1f, 0.8f);
+            if (count > 0) level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FISH_SWIM, SoundSource.PLAYERS, 0.7f, 1.2f);
         }
         discard();
     }

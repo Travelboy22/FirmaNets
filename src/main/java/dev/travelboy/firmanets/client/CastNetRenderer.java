@@ -43,8 +43,11 @@ public class CastNetRenderer extends EntityRenderer<CastNetEntity> {
     @Override
     public void render(CastNetEntity net, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
         float radius = (float) radiusConfig();
-        int state = net.getState();
-        float t = net.clientStateTicks + partialTick;
+        int realState = net.getState();
+        boolean reeling = realState == CastNetEntity.REELING;
+        // a net being reeled in keeps its drawn-up pouch
+        int state = reeling ? CastNetEntity.CLOSED : realState;
+        float t = reeling ? 100 : net.clientStateTicks + partialTick;
         float spin = Mth.lerp(partialTick, net.clientSpinO, net.clientSpin);
         float age = net.tickCount + partialTick;
 
@@ -102,10 +105,53 @@ public class CastNetRenderer extends EntityRenderer<CastNetEntity> {
         pose.translate(c[0], c[1] + 0.02f, c[2]);
         NetDraw.box(buffers.getBuffer(RenderType.entityCutoutNoCull(RING)), pose.last(), 0.04f, 0.02f, 0.04f, 1 / 16f, 2 / 16f, 4 / 16f, 4 / 16f, light);
         pose.popPose();
+        if (state == CastNetEntity.CLOSED) renderCatch(net, t, age, partialTick, pose, buffers, light);
         pose.popPose();
 
         if (net.getOwner() instanceof Player player) renderRope(net, player, partialTick, pose, buffers, light);
         super.render(net, yaw, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * The caught fish inside the drawn-up pouch: each one's own model (or, for a catch with no creature, its item),
+     * packed together low in the pouch and twitching against the mesh. They show once the rim has drawn in.
+     */
+    private void renderCatch(CastNetEntity castNet, float t, float age, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        java.util.List<String> shown = castNet.getShown();
+        if (shown.isEmpty() || NetDraw.smooth(0, 14, t) < 0.45f) return;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        int n = shown.size();
+        for (int k = 0; k < n; k++) {
+            String id = shown.get(k);
+            float a = k * 2.4f;
+            float rr = n == 1 ? 0 : 0.1f + 0.07f * (k % 3);
+            float y = -0.95f + 0.16f * (k / 3) + 0.03f * Mth.sin(age * 0.5f + k * 1.7f);
+            pose.pushPose();
+            pose.translate(Mth.cos(a) * rr, y, Mth.sin(a) * rr);
+            // they thrash a little in the mesh
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(a * 57.3f + 20 * Mth.sin(age * 0.35f + k)));
+            pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(12 * Mth.sin(age * 0.55f + k * 1.3f)));
+            pose.scale(0.7f, 0.7f, 0.7f);
+            if (id.startsWith("e:")) {
+                net.minecraft.world.entity.Entity model = castNet.clientModels.computeIfAbsent(id, key ->
+                    net.minecraft.world.entity.EntityType.byString(key.substring(2)).map(type -> type.create(castNet.level())).orElse(null));
+                if (model != null) {
+                    model.tickCount = castNet.tickCount + k * 7;
+                    if (model instanceof net.minecraft.world.entity.LivingEntity living) {
+                        living.yBodyRot = living.yBodyRotO = 0;
+                        living.yHeadRot = living.yHeadRotO = 0;
+                    }
+                    @SuppressWarnings("unchecked")
+                    var renderer = (net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.Entity>) entityRenderDispatcher.getRenderer(model);
+                    renderer.render(model, 0, partialTick, pose, buffers, light);
+                }
+            } else if (id.startsWith("i:")) {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id.substring(2)));
+                mc.getItemRenderer().renderStatic(new net.minecraft.world.item.ItemStack(item), net.minecraft.world.item.ItemDisplayContext.GROUND,
+                    light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pose, buffers, castNet.level(), k);
+            }
+            pose.popPose();
+        }
     }
 
     /**
@@ -173,7 +219,7 @@ public class CastNetRenderer extends EntityRenderer<CastNetEntity> {
         float dx = (float) (hand.x - netPos.x), dy = (float) (hand.y - netPos.y), dz = (float) (hand.z - netPos.z);
         float length = Mth.sqrt(dx * dx + dy * dy + dz * dz);
         float age = net.tickCount + partialTick;
-        float slack = net.getState() == CastNetEntity.FLYING ? 0.1f : Math.min(1.2f, 0.06f * length + 0.15f);
+        float slack = net.getState() == CastNetEntity.FLYING || net.getState() == CastNetEntity.REELING ? 0.08f : Math.min(1.2f, 0.06f * length + 0.15f);
 
         int segments = 24;
         float[][] pts = new float[segments + 1][];

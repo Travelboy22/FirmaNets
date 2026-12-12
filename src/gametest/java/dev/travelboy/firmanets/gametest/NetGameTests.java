@@ -337,6 +337,7 @@ public class NetGameTests {
                 List<ItemStack> caught = (List<ItemStack>) get(net, CastNetEntity.class, "caught");
                 check(h, a.isRemoved() && b.isRemoved(), "the net left " + fishId + " swimming in " + BuiltInRegistries.BLOCK.getKey(water));
                 check(h, !caught.isEmpty(), "the net closed on " + fishId + " but holds nothing");
+                check(h, net.getShown().stream().filter(e -> e.equals("e:" + fishId)).count() == 2, "the closed net should show two " + fishId + ", shows " + net.getShown());
                 net.discard();
                 h.succeed();
             } catch (Exception e) {

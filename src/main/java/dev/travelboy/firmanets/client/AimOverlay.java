@@ -34,8 +34,9 @@ import dev.travelboy.firmanets.item.SetNetItem;
 /**
  * Aiming aids, seen only by the player using the net:
  * <ul>
- * <li>While winding up a Cast Net, a faint white arc runs from the hand along the path the net would fly if let go
- * now, with a ring where it would open on the water. It grows as the wind-up grows.</li>
+ * <li>While winding up a Cast Net, a faint dashed white arc runs from the hand along the path the net would fly if
+ * let go now, its dashes flowing toward the landing spot. A ring shows where it opens on the water, and a dashed line
+ * runs down through the water to where it will settle, with a fainter ring on the bed. It grows with the wind-up.</li>
  * <li>While holding a Set Net with its first end picked, that end is marked, and the blocks the net would fill up to
  * the spot under the crosshair are shown: white where it can go, red where it can't.</li>
  * </ul>
@@ -62,7 +63,23 @@ public final class AimOverlay {
         pose.translate(-cam.x, -cam.y, -cam.z);
         boolean drew = false;
         if (player.isUsingItem() && player.getUseItem().getItem() instanceof CastNetItem && CastNetItem.netOf(player) == null) {
-            drawThrowArc(pose, buffers.getBuffer(RenderType.debugQuads()), mc, player, partial, cam);
+            // under the water on its own, with no depth test: the water surface writes depth and would hide it
+            com.mojang.blaze3d.vertex.BufferBuilder under = com.mojang.blaze3d.vertex.Tesselator.getInstance()
+                .begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+            drawThrowArc(pose, under, mc, player, partial, cam, true);
+            com.mojang.blaze3d.vertex.MeshData mesh = under.build();
+            if (mesh != null) {
+                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+                com.mojang.blaze3d.systems.RenderSystem.disableCull();
+                com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+                com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(mesh);
+                com.mojang.blaze3d.systems.RenderSystem.enableCull();
+                com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+                com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            }
+            drawThrowArc(pose, buffers.getBuffer(RenderType.debugQuads()), mc, player, partial, cam, false);
             drew = true;
         } else {
             ItemStack held = player.getMainHandItem().getItem() instanceof SetNetItem ? player.getMainHandItem()
@@ -103,7 +120,10 @@ public final class AimOverlay {
         return path;
     }
 
-    private static void drawThrowArc(PoseStack pose, VertexConsumer vc, Minecraft mc, LocalPlayer player, float partial, Vec3 cam) {
+    /** Dashes: one every DASH blocks, DASH_ON of it drawn, flowing along at DASH_SPEED blocks a tick. */
+    private static final float DASH = 0.55f, DASH_ON = 0.3f, DASH_SPEED = 0.06f;
+
+    private static void drawThrowArc(PoseStack pose, VertexConsumer vc, Minecraft mc, LocalPlayer player, float partial, Vec3 cam, boolean underWater) {
         List<Vec3> path = throwPath(mc.level, player, partial);
         if (path.size() < 2) return;
         // start at the hand rather than the eye, easing into the true path over the first blocks
@@ -121,33 +141,77 @@ public final class AimOverlay {
             float w = NetDraw.smooth(0, 2.0f, (float) run);
             pts.add(path.get(i).add(offset.scale(1 - w)));
         }
-        // split the coarse tick steps into short pieces so the arc is smooth
-        List<Vec3> fine = new ArrayList<>();
-        for (int i = 0; i < pts.size() - 1; i++) {
-            Vec3 a = pts.get(i), b = pts.get(i + 1);
-            int n = Math.max(1, (int) Math.ceil(a.distanceTo(b) / 0.25));
-            for (int k = 0; k < n; k++) fine.add(a.lerp(b, k / (double) n));
-        }
-        fine.add(pts.getLast());
-
+        float time = mc.level.getGameTime() + partial;
         PoseStack.Pose p = pose.last();
-        float half = 0.035f;
-        for (int i = 0; i < fine.size() - 1; i++) {
-            Vec3 a = fine.get(i), b = fine.get(i + 1);
-            Vec3 dir = b.subtract(a);
-            Vec3 toCam = cam.subtract(a);
-            Vec3 side = dir.cross(toCam);
-            if (side.lengthSqr() < 1e-9) continue;
-            side = side.normalize().scale(half);
-            // fade in from the hand
-            int alphaA = (int) (ARC_ALPHA * Math.min(1, i / 6f)), alphaB = (int) (ARC_ALPHA * Math.min(1, (i + 1) / 6f));
-            quad(vc, p, a.subtract(side), a.add(side), b.add(side), b.subtract(side), 255, 255, 255, alphaA, alphaB);
-        }
-        // where it lands: a ring the size of the opened net, if it lands on water
         Vec3 land = path.getLast();
         BlockPos landPos = BlockPos.containing(land.add(0, -0.01, 0));
         boolean water = dev.travelboy.firmanets.FNTags.isNetWater(mc.level.getFluidState(landPos));
-        ring(vc, p, land.add(0, 0.02, 0), FNConfig.CAST_RADIUS.get().floatValue(), water ? 255 : 255, water ? 255 : 170, water ? 255 : 170, 90);
+        float radius = FNConfig.CAST_RADIUS.get().floatValue();
+        if (underWater) {
+            // a line down through the water to where it will settle, and the weighted rim on the bed
+            if (water) {
+                Vec3 bed = sinkPoint(mc.level, land).add(0, -CastNetEntity.RIM_DROP, 0);
+                dashedLine(vc, p, List.of(land.add(0, -0.05, 0), bed), cam, time, 0.03f, 0);
+                ring(vc, p, bed.add(0, 0.03, 0), radius * 0.87f, 255, 255, 255, 60);
+            }
+            return;
+        }
+        // the flight, dashes running from the hand to where it lands
+        dashedLine(vc, p, pts, cam, time, 0.035f, 2.0f);
+
+        // where it lands: a ring the size of the opened net, reddish on land
+        ring(vc, p, land.add(0, 0.02, 0), radius, 255, water ? 255 : 170, water ? 255 : 170, 90);
+    }
+
+    /** Where a net that lands at {@code land} stops sinking: the same steps as {@link CastNetEntity}. */
+    static Vec3 sinkPoint(Level level, Vec3 land) {
+        Vec3 pos = land;
+        for (int i = 0; i < FNConfig.CAST_SINK_TICKS.get(); i++) {
+            Vec3 down = pos.add(0, -0.06, 0);
+            BlockPos below = BlockPos.containing(down);
+            BlockPos rimBelow = BlockPos.containing(down.add(0, -CastNetEntity.RIM_DROP, 0));
+            boolean solid = !level.getBlockState(below).getCollisionShape(level, below).isEmpty()
+                || !level.getBlockState(rimBelow).getCollisionShape(level, rimBelow).isEmpty();
+            if (solid || !dev.travelboy.firmanets.FNTags.isNetWater(level.getFluidState(below))) break;
+            pos = down;
+        }
+        return pos;
+    }
+
+    /**
+     * A dashed ribbon through the points, facing the camera, its dashes moving from the first point to the last.
+     * The first fadeIn blocks fade in from nothing.
+     */
+    private static void dashedLine(VertexConsumer vc, PoseStack.Pose p, List<Vec3> pts, Vec3 cam, float time, float half, float fadeIn) {
+        float along = 0;
+        float shift = time * DASH_SPEED;
+        for (int i = 0; i < pts.size() - 1; i++) {
+            Vec3 a = pts.get(i), b = pts.get(i + 1);
+            float len = (float) a.distanceTo(b);
+            if (len < 1e-4f) continue;
+            // walk the segment dash by dash
+            float s = 0;
+            while (s < len) {
+                float pos = along + s;
+                float phase = Mth.positiveModulo(pos - shift, DASH);
+                float end;
+                boolean on = phase < DASH_ON;
+                end = Math.min(len, s + (on ? DASH_ON - phase : DASH - phase));
+                if (end - s < 1e-4f) end = Math.min(len, s + 0.01f);
+                if (on) {
+                    Vec3 from = a.lerp(b, s / len), to = a.lerp(b, end / len);
+                    Vec3 side = to.subtract(from).cross(cam.subtract(from));
+                    if (side.lengthSqr() > 1e-9) {
+                        side = side.normalize().scale(half);
+                        int alphaA = fadeIn <= 0 ? ARC_ALPHA : (int) (ARC_ALPHA * NetDraw.smooth(0, fadeIn, pos));
+                        int alphaB = fadeIn <= 0 ? ARC_ALPHA : (int) (ARC_ALPHA * NetDraw.smooth(0, fadeIn, along + end));
+                        quad(vc, p, from.subtract(side), from.add(side), to.add(side), to.subtract(side), 255, 255, 255, alphaA, alphaB);
+                    }
+                }
+                s = end;
+            }
+            along += len;
+        }
     }
 
     private static void ring(VertexConsumer vc, PoseStack.Pose p, Vec3 c, float r, int red, int green, int blue, int alpha) {
