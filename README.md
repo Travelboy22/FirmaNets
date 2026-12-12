@@ -27,11 +27,11 @@ R R R
 ```
 
 **Stringing it**
-- Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). The net hangs from the first end's height as tall as the water allows, up to 3 blocks (config), with a block of water left above it.
+- Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). A piece is one layer high when both ends are at the same height; pick the second end higher, on the side of a bank or wall, and it reaches up to it, at most 3 blocks (config). It always needs a block of water above it.
 - While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net, facing you; sneak-use in the air to start over.
 - Each block of net uses one Set Net from your inventory: a 3 by 3 net needs 9. It hangs only as tall as your nets cover.
 - Every block of it must be in water with at least one block of water above, so it is always below the surface.
-- A net strung end to end with another (same direction, bottom height and height) joins it into one, up to 16 long.
+- Nets that touch, face to face, join into one net of any shape: a low run with a tall stretch beside it, a step down a riverbed. One net holds up to 64 blocks (config).
 - It is one net: breaking any block takes all of it down and gives back its catch and its Set Nets, less one for every 64 catches of wear. Set Nets stack to 32.
 - It has no collision and keeps the water it was placed in, fresh or salt. Boats, swimmers and fish move through it as if it were plain water.
 
@@ -101,8 +101,9 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.saltWaterMultiplier` | 0.5 | Catch speed in salt water against fresh |
 | `set_net.shareRadius` | 4 | Radius in which nets share fish; 0 turns sharing off |
 | `set_net.sameNetCrowding` | 0.0 | How much blocks of one net crowd each other, against 1.0 for another net |
-| `set_net.maxLength` | 16 | Longest set net, in blocks |
-| `set_net.maxHeight` | 3 | Tallest set net, in blocks |
+| `set_net.maxLength` | 16 | Longest piece strung at once, in blocks |
+| `set_net.maxHeight` | 3 | Tallest piece strung at once, in blocks |
+| `set_net.maxNetBlocks` | 64 | Most blocks in one net |
 | `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months; also lowers the catch rate in step |
 | `set_net.keepFresh` | true | Fish in a set net don't decay |
 | `set_net.mendPerFiber` | 16 | Durability per jute fiber |

@@ -56,10 +56,8 @@ public class SetNetBlockEntity extends BlockEntity {
 
     /** Offset from this block to the head; zero on the head itself. */
     private BlockPos headOffset = BlockPos.ZERO;
-    /** Head only: number of blocks along the net, rows of blocks up it (1 to 3), and the direction along it (east or south). */
-    private int length = 1;
-    private int height = 1;
-    private Direction along = Direction.EAST;
+    /** Head only: every block of the net, as offsets from the head (the head's own, zero, first). */
+    private List<BlockPos> members = new ArrayList<>(List.of(BlockPos.ZERO));
     private SimpleContainer container = newContainer(1);
     private int damage;
     private double progress;
@@ -80,8 +78,6 @@ public class SetNetBlockEntity extends BlockEntity {
 
     public SetNetBlockEntity(BlockPos pos, BlockState state) {
         super(FNBlockEntities.SET_NET.get(), pos, state);
-        along = state.hasProperty(SetNetBlock.FACING) && state.getValue(SetNetBlock.FACING).getAxis() == Direction.Axis.X
-            ? Direction.SOUTH : Direction.EAST;
     }
 
     /** Catch rows for a net of this many blocks: one row per two blocks, from one to six. */
@@ -133,69 +129,89 @@ public class SetNetBlockEntity extends BlockEntity {
         return level != null && level.getBlockEntity(headPos()) instanceof SetNetBlockEntity head && head.isHead() ? head : null;
     }
 
-    public int length() { return length; }
-    public int height() { return height; }
-    public int blocks() { return length * height; }
-    public Direction along() { return along; }
+    /** Head: the number of blocks in the net. */
+    public int blocks() { return members.size(); }
+
+    /** Head: blocks along the net's widest horizontal run, and blocks from its lowest to its highest. */
+    public int length() {
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (BlockPos m : members) {
+            minX = Math.min(minX, m.getX()); maxX = Math.max(maxX, m.getX());
+            minZ = Math.min(minZ, m.getZ()); maxZ = Math.max(maxZ, m.getZ());
+        }
+        return Math.max(maxX - minX, maxZ - minZ) + 1;
+    }
+
+    public int height() {
+        int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+        for (BlockPos m : members) {
+            min = Math.min(min, m.getY());
+            max = Math.max(max, m.getY());
+        }
+        return max - min + 1;
+    }
+
+    /** Head: the net's blocks as offsets from the head (client and server). */
+    public List<BlockPos> memberOffsets() { return members; }
 
     /** Every block of the net, head first. Head only. */
     public List<BlockPos> parts() {
-        List<BlockPos> parts = new ArrayList<>(length * height);
-        for (int y = 0; y < height; y++) {
-            for (int i = 0; i < length; i++) parts.add(worldPosition.relative(along, i).above(y));
-        }
+        List<BlockPos> parts = new ArrayList<>(members.size());
+        for (BlockPos m : members) parts.add(worldPosition.offset(m));
         return parts;
     }
 
     /** Whether pos is one of this net's blocks. Head only. */
     public boolean contains(BlockPos pos) {
-        int dy = pos.getY() - worldPosition.getY();
-        if (dy < 0 || dy >= height) return false;
-        boolean x = along.getAxis() == Direction.Axis.X;
-        int i = x ? pos.getX() - worldPosition.getX() : pos.getZ() - worldPosition.getZ();
-        boolean inLine = x ? pos.getZ() == worldPosition.getZ() : pos.getX() == worldPosition.getX();
-        return inLine && i >= 0 && i < length;
+        return members.contains(pos.subtract(worldPosition));
     }
 
-    /** Squared distance from a point to the nearest point of the net (head only). */
+    /** Squared distance from a point to the nearest block of the net (head only). */
     public double distanceSqr(Vec3 p) {
-        Vec3 a = Vec3.atCenterOf(worldPosition).add(0, (height - 1) / 2.0, 0);
-        Vec3 b = Vec3.atCenterOf(worldPosition.relative(along, length - 1)).add(0, (height - 1) / 2.0, 0);
-        Vec3 ab = b.subtract(a);
-        double len2 = ab.lengthSqr();
-        double t = len2 < 1e-6 ? 0 : Mth.clamp(p.subtract(a).dot(ab) / len2, 0, 1);
-        return a.add(ab.scale(t)).distanceToSqr(p);
+        double best = Double.MAX_VALUE;
+        for (BlockPos m : members) best = Math.min(best, Vec3.atCenterOf(worldPosition.offset(m)).distanceToSqr(p));
+        return best;
     }
 
-    /** Head: makes this block the head of a net of the given size, carrying the wear of the Set Nets it was made from. */
-    public void setupHead(int length, int height, Direction along, int damage) {
+    /** Head: makes this block the head of a new net of the given blocks, carrying the wear of the Set Nets it was made from. */
+    public void setupHead(List<BlockPos> blocks, int damage) {
         this.headOffset = BlockPos.ZERO;
-        this.length = Math.max(1, length);
-        this.height = Math.max(1, height);
-        this.along = along;
+        this.members = new ArrayList<>();
+        members.add(BlockPos.ZERO);
+        for (BlockPos b : blocks) {
+            BlockPos m = b.subtract(worldPosition);
+            if (!members.contains(m)) members.add(m);
+        }
         this.damage = damage;
-        this.container = newContainer(this.length * this.height);
+        this.container = newContainer(members.size());
         this.progress = 0;
         this.lastTick = -1;
         sync();
     }
 
     /**
-     * Joins the nets that line up end to end with this one (head only): the same direction, the same bottom height and
-     * the same height, touching at an end, and no longer than {@code maxLength} together. They become one net headed by
-     * the west or north one, with one catch, their wear and progress added up. Returns the head of the joined net.
+     * Joins every other net that touches this one (head only), face to face in any direction, as long as the joined
+     * net stays within {@code maxNetBlocks}. A net can so be built up from pieces of any shape: longer in one place,
+     * taller in another. The joined net has one catch, its wear and progress added up, and its head at the lowest,
+     * then westmost, then northmost head. Returns the head of the joined net.
      */
     public SetNetBlockEntity joinNeighbours() {
         SetNetBlockEntity head = this;
-        // a net ending just before this one
-        SetNetBlockEntity before = headAt(worldPosition.relative(along.getOpposite()));
-        if (before != null && before.canJoin(this)) {
-            before.absorb(this);
-            head = before;
+        boolean joined = true;
+        while (joined) {
+            joined = false;
+            for (BlockPos p : head.parts()) {
+                for (Direction d : Direction.values()) {
+                    SetNetBlockEntity other = head.headAt(p.relative(d));
+                    if (other == null || other == head || !other.isHead()) continue;
+                    if (head.blocks() + other.blocks() > FNConfig.MAX_NET_BLOCKS.get()) continue;
+                    head = join(head, other);
+                    joined = true;
+                    break;
+                }
+                if (joined) break;
+            }
         }
-        // a net starting just after the (possibly joined) net
-        SetNetBlockEntity after = head.headAt(head.worldPosition.relative(head.along, head.length));
-        if (after != null && head.canJoin(after)) head.absorb(after);
         return head;
     }
 
@@ -204,38 +220,47 @@ public class SetNetBlockEntity extends BlockEntity {
         return level != null && level.getBlockEntity(pos) instanceof SetNetBlockEntity part ? part.head() : null;
     }
 
-    /** Whether next starts right where this net ends and matches it. */
-    private boolean canJoin(SetNetBlockEntity next) {
-        return next != this && next.isHead() && isHead()
-            && next.along == along && next.height == height
-            && next.worldPosition.equals(worldPosition.relative(along, length))
-            && length + next.length <= FNConfig.MAX_LENGTH.get();
+    /** Joins two nets; the head that comes first (lowest, then west, then north) keeps the joined net. */
+    private static SetNetBlockEntity join(SetNetBlockEntity a, SetNetBlockEntity b) {
+        BlockPos pa = a.worldPosition, pb = b.worldPosition;
+        boolean aFirst = pa.getY() != pb.getY() ? pa.getY() < pb.getY() : pa.getX() != pb.getX() ? pa.getX() < pb.getX() : pa.getZ() <= pb.getZ();
+        SetNetBlockEntity keep = aFirst ? a : b, gone = aFirst ? b : a;
+        keep.absorb(gone);
+        return keep;
     }
 
-    /** Takes in the net that starts right where this one ends. */
-    private void absorb(SetNetBlockEntity next) {
+    /** Takes in another net: its blocks, catch, wear and progress. */
+    private void absorb(SetNetBlockEntity other) {
         List<ItemStack> items = new ArrayList<>();
-        for (SimpleContainer c : List.of(container, next.container)) {
+        for (SimpleContainer c : List.of(container, other.container)) {
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.removeItemNoUpdate(i);
                 if (!s.isEmpty()) items.add(s);
             }
         }
-        List<BlockPos> theirs = next.parts();
-        damage += next.damage;
-        progress = Math.max(progress, next.progress);
-        if (next.lastTick >= 0 && (lastTick < 0 || next.lastTick < lastTick)) lastTick = next.lastTick;
-        length += next.length;
+        List<BlockPos> theirs = other.parts();
+        damage += other.damage;
+        progress = Math.max(progress, other.progress);
+        if (other.lastTick >= 0 && (lastTick < 0 || other.lastTick < lastTick)) lastTick = other.lastTick;
+        for (BlockPos p : theirs) {
+            BlockPos m = p.subtract(worldPosition);
+            if (!members.contains(m)) members.add(m);
+        }
         container = newContainer(blocks());
         for (ItemStack s : items) {
             ItemStack left = container.addItem(s);
             if (!left.isEmpty() && level != null) net.minecraft.world.level.block.Block.popResource(level, worldPosition, left);
         }
+        other.members = new ArrayList<>(List.of(BlockPos.ZERO));
         for (BlockPos p : theirs) {
             if (level.getBlockEntity(p) instanceof SetNetBlockEntity part) part.setupPart(worldPosition);
         }
         shownDirty = true;
         sync();
+        // every block re-draws: which of its neighbours share its net has changed
+        for (BlockPos p : parts()) {
+            if (!p.equals(worldPosition) && level.getBlockEntity(p) instanceof SetNetBlockEntity part) part.sync();
+        }
     }
 
     /** Another block of a net: points it at its head. */
@@ -351,15 +376,22 @@ public class SetNetBlockEntity extends BlockEntity {
      */
     void catchSwimmers(ServerLevel level) {
         if (isTorn() || isFull()) return;
-        Vec3 lo = Vec3.atLowerCornerOf(worldPosition);
-        Vec3 hi = Vec3.atLowerCornerOf(worldPosition.relative(along, length - 1)).add(1, height, 1);
-        // the netting hangs in the middle of the blocks, a hand's width thick
-        boolean x = along.getAxis() == Direction.Axis.X;
-        net.minecraft.world.phys.AABB box = x
-            ? new net.minecraft.world.phys.AABB(lo.x, lo.y, lo.z + 0.3, hi.x, hi.y, hi.z - 0.3)
-            : new net.minecraft.world.phys.AABB(lo.x + 0.3, lo.y, lo.z, hi.x - 0.3, hi.y, hi.z);
-        List<net.minecraft.world.entity.LivingEntity> fish = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box,
-            e -> e.isAlive() && e.getType().is(dev.travelboy.firmanets.FNTags.SET_NET_CATCHABLE));
+        // the netting hangs in the middle of each block, a hand's width thick, across the way the block faces
+        List<net.minecraft.world.phys.AABB> mesh = new ArrayList<>();
+        net.minecraft.world.phys.AABB all = null;
+        for (BlockPos p : parts()) {
+            BlockState state = level.getBlockState(p);
+            boolean acrossZ = !state.hasProperty(SetNetBlock.FACING) || state.getValue(SetNetBlock.FACING).getAxis() == Direction.Axis.Z;
+            net.minecraft.world.phys.AABB box = acrossZ
+                ? new net.minecraft.world.phys.AABB(p.getX(), p.getY(), p.getZ() + 0.3, p.getX() + 1, p.getY() + 1, p.getZ() + 0.7)
+                : new net.minecraft.world.phys.AABB(p.getX() + 0.3, p.getY(), p.getZ(), p.getX() + 0.7, p.getY() + 1, p.getZ() + 1);
+            mesh.add(box);
+            all = all == null ? box : all.minmax(box);
+        }
+        if (all == null) return;
+        List<net.minecraft.world.entity.LivingEntity> fish = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, all,
+            e -> e.isAlive() && e.getType().is(dev.travelboy.firmanets.FNTags.SET_NET_CATCHABLE)
+                && mesh.stream().anyMatch(box -> box.intersects(e.getBoundingBox())));
         if (fish.isEmpty()) return;
         net.minecraft.world.entity.player.Player killer = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, CatchRoller.NET_PROFILE);
         for (net.minecraft.world.entity.LivingEntity f : fish) {
@@ -463,9 +495,14 @@ public class SetNetBlockEntity extends BlockEntity {
 
     private void saveStructure(CompoundTag tag) {
         if (isHead()) {
-            tag.putInt("Length", length);
-            tag.putInt("Height", height);
-            tag.putString("Along", along.getSerializedName());
+            int[] flat = new int[members.size() * 3];
+            for (int i = 0; i < members.size(); i++) {
+                BlockPos m = members.get(i);
+                flat[3 * i] = m.getX();
+                flat[3 * i + 1] = m.getY();
+                flat[3 * i + 2] = m.getZ();
+            }
+            tag.putIntArray("Members", flat);
         } else {
             tag.putIntArray("Head", new int[] {headOffset.getX(), headOffset.getY(), headOffset.getZ()});
         }
@@ -478,14 +515,26 @@ public class SetNetBlockEntity extends BlockEntity {
         } else {
             headOffset = BlockPos.ZERO;
         }
-        if (tag.contains("Length")) {
-            int newLength = Math.max(1, tag.getInt("Length"));
-            int newHeight = tag.contains("Height") ? Math.max(1, tag.getInt("Height")) : 1;
-            if (container.getContainerSize() != rowsFor(newLength * newHeight) * SLOTS_PER_ROW) container = newContainer(newLength * newHeight);
-            length = newLength;
-            height = newHeight;
+        List<BlockPos> loaded = null;
+        if (tag.contains("Members")) {
+            int[] flat = tag.getIntArray("Members");
+            loaded = new ArrayList<>();
+            for (int i = 0; i + 2 < flat.length; i += 3) loaded.add(new BlockPos(flat[i], flat[i + 1], flat[i + 2]));
+        } else if (tag.contains("Length")) {
+            // 1.1 to 1.6: a rectangle along east or south
+            int length = Math.max(1, tag.getInt("Length"));
+            int height = tag.contains("Height") ? Math.max(1, tag.getInt("Height")) : 1;
             Direction d = Direction.byName(tag.getString("Along"));
-            if (d != null && d.getAxis().isHorizontal()) along = d;
+            if (d == null || !d.getAxis().isHorizontal()) d = Direction.EAST;
+            loaded = new ArrayList<>();
+            for (int y = 0; y < height; y++) {
+                for (int i = 0; i < length; i++) loaded.add(BlockPos.ZERO.relative(d, i).above(y));
+            }
+        }
+        if (loaded != null && !loaded.isEmpty()) {
+            if (!loaded.contains(BlockPos.ZERO)) loaded.addFirst(BlockPos.ZERO);
+            if (container.getContainerSize() != rowsFor(loaded.size()) * SLOTS_PER_ROW) container = newContainer(loaded.size());
+            members = loaded;
         }
     }
 
@@ -517,7 +566,7 @@ public class SetNetBlockEntity extends BlockEntity {
         if (tag.contains("LastTick")) lastTick = tag.getLong("LastTick");
     }
 
-    /** The client gets the shape of the net (head, length, height, direction) and what to draw caught in it. */
+    /** The client gets the shape of the net (its head, or its blocks) and what to draw caught in it. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();

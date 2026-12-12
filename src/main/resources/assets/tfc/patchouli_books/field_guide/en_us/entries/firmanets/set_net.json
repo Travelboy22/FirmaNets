@@ -19,7 +19,7 @@
     {
       "type": "patchouli:text",
       "title": "Stringing a Net",
-      "text": "$(item)Use$() a net on the spot for one end, then on the spot for the other, in a straight line, up to 16 blocks apart. Each block of net takes one $(thing)Set Net$() from your inventory: a 3 by 3 net needs 9.$(br2)It hangs as tall as the water and your nets allow, up to 3 blocks, with a block of water above it. A net strung end to end with another joins it."
+      "text": "$(item)Use$() a net on the spot for one end, then on the other, in a straight line up to 16 blocks. Each block takes one $(thing)Set Net$().$(br2)It is one layer high; pick the far end up the side of a bank and it reaches up to it, at most 3 high. Pieces that touch join into one net of any shape, up to 64 blocks."
     },
     {
       "type": "patchouli:text",

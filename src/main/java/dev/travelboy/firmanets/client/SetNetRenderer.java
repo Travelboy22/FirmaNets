@@ -1,5 +1,7 @@
 package dev.travelboy.firmanets.client;
 
+import java.util.List;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -7,11 +9,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -21,16 +26,19 @@ import dev.travelboy.firmanets.block.SetNetBlockEntity;
 import dev.travelboy.firmanets.catching.WaterType;
 
 /**
- * Draws a whole set net, from its head block, as one hanging curtain of netting that moves with the water, strung
- * between a wooden stake at each end. The head rope with its wooden floats runs along the top, the lead line with
- * stone sinkers along the bottom, and the netting between them is a sheet of small quads moved every frame:
+ * Draws a set net one block at a time, as netting that moves with the water. A net can be any shape (pieces strung
+ * one after another join into one net), so each block draws its own piece of the curtain and works out from its
+ * neighbours where in the net it sits:
  * <ul>
- * <li>its belly bulges with the current: steadily downstream in a TFC river (from the river water's own flow), a slow
- * back and forth surge in lakes and the sea;</li>
- * <li>ripples run through it, and it bellies most in the middle, held still at the stakes;</li>
- * <li>the floats bob, and the head rope leans and dips when the current pushes hard.</li>
+ * <li>the row it is in (the run of net blocks beside it) and the column (the net blocks above and below it) set the
+ * belly, which is largest in the middle of a run and held still at its ends, and where the netting starts and ends;</li>
+ * <li>a head rope with wooden floats runs along any top edge, a lead line with stone sinkers along any bottom edge,
+ * and a wooden stake stands at each open end of a row;</li>
+ * <li>the ripples and sway come from world position and time, so neighbouring blocks meet without seams;</li>
+ * <li>the catch hangs in the mesh, each fish on one of the net's blocks at a steady random spot.</li>
  * </ul>
- * Nothing here touches collision: the block stays shapeless for boats and swimmers.
+ * The water's push (a river's flow, or a slow surge in lakes and the sea) is read at the head, so a whole net moves as
+ * one. Nothing here touches collision: the block stays shapeless for boats and swimmers.
  */
 public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     private static final ResourceLocation MESH = FirmaNets.id("textures/entity/set_net_mesh.png");
@@ -38,13 +46,17 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     private static final ResourceLocation FLOAT = FirmaNets.id("textures/block/set_net_float.png");
     private static final ResourceLocation SINKER = FirmaNets.id("textures/block/set_net_sinker.png");
 
+    /** Where the lead line and head rope sit within the bottom and top blocks of a column. */
     private static final float BOTTOM = 0.07f, TOP = 0.88f;
+    /** Floats and sinkers a third of a block apart. */
+    private static final float[] TIES = {1 / 6f, 0.5f, 5 / 6f};
+    /** Longest run looked along to find where a row ends (a net is at most this long anyway). */
+    private static final int SCAN = 64;
 
-    /** Corner scratch arrays, reused for every net (block entities render one at a time on the render thread). */
+    private final EntityRenderDispatcher entities;
+    /** Corner scratch arrays, reused for every block (block entities render one at a time on the render thread). */
     private float[] xyz = new float[0], uv = new float[0];
     private int[] shade = new int[0];
-
-    private final net.minecraft.client.renderer.entity.EntityRenderDispatcher entities;
 
     public SetNetRenderer(BlockEntityRendererProvider.Context context) {
         this.entities = context.getEntityRenderer();
@@ -53,32 +65,40 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     @Override
     public void render(SetNetBlockEntity net, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         Level level = net.getLevel();
-        if (level == null || !net.isHead()) return; // the head draws the whole net
+        if (level == null) return;
         BlockPos pos = net.getBlockPos();
-        int len = net.length();
-        int high = net.height();
-        // the head rope sits this far up: near the top of the net's top block
-        float topY = high - 1 + TOP;
-        boolean alongX = net.along().getAxis() == Direction.Axis.X;
-        // a: along the net; n: across it (the way the current pushes the belly)
+        BlockState state = net.getBlockState();
+        boolean alongX = !state.hasProperty(SetNetBlock.FACING) || state.getValue(SetNetBlock.FACING).getAxis() == Direction.Axis.Z;
+        Direction along = alongX ? Direction.EAST : Direction.SOUTH;
         float ax = alongX ? 1 : 0, az = alongX ? 0 : 1, nx = alongX ? 0 : 1, nz = alongX ? 1 : 0;
+        BlockPos headPos = net.headPos();
+        SetNetBlockEntity head = net.head();
+        SetNetBlockEntity mover = head != null ? head : net;
+
+        // where this block sits in its row and column of the net
+        int left = 0, right = 0, below = 0, above = 0;
+        while (left < SCAN && same(level, pos.relative(along, -(left + 1)), headPos, alongX)) left++;
+        while (right < SCAN && same(level, pos.relative(along, right + 1), headPos, alongX)) right++;
+        while (below < 3 * SCAN && same(level, pos.below(below + 1), headPos, alongX)) below++;
+        while (above < 3 * SCAN && same(level, pos.above(above + 1), headPos, alongX)) above++;
+        int run = left + right + 1, column = below + above + 1;
+        boolean top = above == 0, bottom = below == 0, openLeft = left == 0, openRight = right == 0;
+
+        updateCurrent(mover, level, headPos, nx, nz);
+        float time = (float) (level.getGameTime() % 240000L) + partialTick;
         float worldAlong = alongX ? pos.getX() : pos.getZ();
 
-        updateCurrent(net, level, pos.relative(net.along(), len / 2).above((high - 1) / 2), nx, nz);
-        float time = (float) (level.getGameTime() % 240000L) + partialTick;
+        double dist = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(Vec3.atCenterOf(pos));
+        int cols = dist > 40 * 40 ? 4 : dist > 12 * 12 ? 8 : 16;
+        int rows = dist > 40 * 40 ? 3 : dist > 12 * 12 ? 6 : 12;
 
-        double dist = net.distanceSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        int perBlock = dist > 40 * 40 ? 4 : dist > 12 * 12 ? 8 : 16;
-        int cols = Math.min(192, perBlock * len);
-        int rows = (dist > 40 * 40 ? 3 : dist > 12 * 12 ? 6 : 12) * high;
-
-        // how hard the water pushes across the net (signed) and how lively it is
-        float push = net.clientPush;
-        float lively = net.clientLively;
-        float surge = (1 - Math.min(1, Math.abs(push) * 1.5f)) * 0.11f * Mth.sin(time * 0.031f + worldAlong * 0.13f);
-        // a longer net bellies out further between its stakes
-        float reach = 1 + 0.35f * Mth.sqrt(Math.max(0, len - 1));
+        float push = mover.clientPush, lively = mover.clientLively;
+        float runStart = alongX ? pos.getX() - left : pos.getZ() - left;
+        float surge = (1 - Math.min(1, Math.abs(push) * 1.5f)) * 0.11f * Mth.sin(time * 0.031f + runStart * 0.13f);
+        float reach = 1 + 0.35f * Mth.sqrt(Math.max(0, run - 1));
         float belly = (push * 0.30f + surge) * reach;
+        // the column's netting runs from the lead line in its bottom block to the head rope in its top block
+        float spanTop = column - 1 + TOP;
 
         int stride = rows + 1, corners = (cols + 1) * stride;
         if (xyz.length < corners * 3) {
@@ -86,120 +106,130 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
             uv = new float[corners * 2];
             shade = new int[corners];
         }
-        float[][] head = new float[cols + 1][], foot = new float[cols + 1][];
+        float[][] headLine = new float[cols + 1][], footLine = new float[cols + 1][];
         for (int i = 0; i <= cols; i++) {
-            float u = i / (float) cols;      // 0..1 along the whole net
-            float s = u * len;               // blocks along the net
-            float U = worldAlong + s;
-            // the stakes hold both ends: no belly or sag there, most in the middle
-            float pin = (float) Math.pow(Mth.sin(u * Mth.PI), 0.6);
-            float bob = (0.022f * Mth.sin(time * 0.085f + U * 1.7f) + 0.012f * Mth.sin(time * 0.13f - U * 2.9f)) * (0.3f + 0.7f * pin);
-            float topDip = -Math.abs(belly) * 0.18f * pin - 0.04f * (reach - 1) * pin;
-            float lean = belly * 0.55f * pin;
+            float s = i / (float) cols;
+            float U = left + s;                     // blocks along the run
+            float uw = worldAlong + s;              // along, in world blocks
+            float pin = (float) Math.pow(Math.max(0, Mth.sin(U / run * Mth.PI)), 0.6);
+            float bob = (0.022f * Mth.sin(time * 0.085f + uw * 1.7f) + 0.012f * Mth.sin(time * 0.13f - uw * 2.9f)) * (0.3f + 0.7f * pin);
+            float topDip = -Math.abs(belly) * 0.18f * pin;
             for (int j = 0; j <= rows; j++) {
-                float v = j / (float) rows;
+                float t = j / (float) rows;
+                // height of this corner within the column, then within this block
+                float yColumn;
+                if (column == 1) yColumn = BOTTOM + t * (TOP - BOTTOM);
+                else if (bottom) yColumn = BOTTOM + t * (1 - BOTTOM);
+                else if (top) yColumn = below + t * TOP;
+                else yColumn = below + t;
+                float v = Mth.clamp((yColumn - BOTTOM) / (spanTop - BOTTOM), 0, 1); // 0 at the lead line, 1 at the head rope
                 float env = Mth.sin(v * Mth.PI);
-                float bulge = belly * pin * (float) Math.pow(env, 0.8) + lean * v;
-                float ripple = (0.034f * Mth.sin(time * 0.17f + U * 2.2f - v * 3.1f)
-                    + 0.018f * Mth.sin(time * 0.11f - U * 3.6f + v * 5.3f)
-                    + 0.010f * Mth.sin(time * 0.29f + U * 7.0f + v * 9.0f)) * lively * (0.35f + 0.65f * env) * (0.25f + 0.75f * pin);
-                float sway = 0.03f * Mth.sin(time * 0.06f + v * 2.3f + U * 0.7f) * env * lively * pin;
+                float bulge = belly * pin * (float) Math.pow(env, 0.8) + belly * 0.55f * pin * v;
+                float vw = pos.getY() + yColumn - below;  // world height, for seamless ripples between rows
+                float ripple = (0.034f * Mth.sin(time * 0.17f + uw * 2.2f - vw * 3.1f)
+                    + 0.018f * Mth.sin(time * 0.11f - uw * 3.6f + vw * 5.3f)
+                    + 0.010f * Mth.sin(time * 0.29f + uw * 7.0f + vw * 9.0f)) * lively * (0.35f + 0.65f * env) * (0.25f + 0.75f * pin);
+                float sway = 0.03f * Mth.sin(time * 0.06f + vw * 2.3f + uw * 0.7f) * env * lively * pin;
                 float across = bulge + ripple;
-                float y = BOTTOM + v * (topY - BOTTOM + topDip + bob) - 0.35f * across * across * env;
+                float lift = top && j == rows ? topDip + bob : 0;
+                float y = yColumn - below + lift - 0.35f * across * across * env;
                 float x = 0.5f * (1 - ax) + s * ax + across * nx + sway * ax;
                 float z = 0.5f * (1 - az) + s * az + across * nz + sway * az;
                 int k = i * stride + j;
                 xyz[3 * k] = x;
                 xyz[3 * k + 1] = y;
                 xyz[3 * k + 2] = z;
-                uv[2 * k] = s;
-                uv[2 * k + 1] = high - (BOTTOM + v * (topY - BOTTOM));
-                // deeper in a fold (bulged far from the plane) reads a touch darker, the head rope a touch lighter
+                uv[2 * k] = uw;
+                uv[2 * k + 1] = -vw;
                 shade[k] = (int) Mth.clamp(236 - Math.abs(across) * 110 + v * 19, 150, 255);
-                if (j == rows) head[i] = new float[] {x, y, z};
-                if (j == 0) foot[i] = new float[] {x, y, z};
+                if (j == rows) headLine[i] = new float[] {x, y, z};
+                if (j == 0) footLine[i] = new float[] {x, y, z};
             }
         }
 
         PoseStack.Pose last = pose.last();
         NetDraw.grid(buffers.getBuffer(RenderType.entityCutoutNoCull(MESH)), last, cols, rows, xyz, uv, shade, light);
 
-        VertexConsumer rope = buffers.getBuffer(RenderType.entityCutoutNoCull(ROPE));
-        NetDraw.rope(rope, last, head, 0.045f, 1, light);
-        NetDraw.rope(rope, last, foot, 0.05f, 1, light);
-
-        // floats and sinkers a third of a block apart, between the stakes
-        int ties = 3 * len;
-        float[][] floatAt = new float[ties][], sinkerAt = new float[ties][];
-        for (int k = 0; k < ties; k++) {
-            float t = (k + 0.5f) / ties;
-            floatAt[k] = at(head, t);
-            sinkerAt[k] = at(foot, t);
+        if (top || bottom) {
+            VertexConsumer rope = buffers.getBuffer(RenderType.entityCutoutNoCull(ROPE));
+            if (top) NetDraw.rope(rope, last, headLine, 0.045f, 1, light);
+            if (bottom) NetDraw.rope(rope, last, footLine, 0.05f, 1, light);
         }
         // one texture at a time: fetching another render type's buffer ends the one before it
         VertexConsumer wood = buffers.getBuffer(RenderType.entityCutoutNoCull(FLOAT));
-        for (int k = 0; k < ties; k++) {
-            float[] top = floatAt[k];
-            float U = worldAlong + (k + 0.5f) / 3f;
-            pose.pushPose();
-            pose.translate(top[0], top[1] + 0.025f, top[2]);
-            // floats rock on the ripples, around the line of the net
-            float rock = 0.25f * Mth.sin(time * 0.09f + U * 2.5f) * lively + belly * 0.8f * Mth.sin((k + 0.5f) / ties * Mth.PI);
-            pose.mulPose(alongX ? com.mojang.math.Axis.XP.rotation(rock) : com.mojang.math.Axis.ZP.rotation(-rock));
-            NetDraw.box(wood, pose.last(), alongX ? 0.09f : 0.05f, 0.045f, alongX ? 0.05f : 0.09f, 1 / 16f, 2 / 16f, 4 / 16f, 4 / 16f, light);
-            pose.popPose();
+        if (top) {
+            for (int k = 0; k < TIES.length; k++) {
+                float[] at = at(headLine, TIES[k]);
+                float U = worldAlong + TIES[k];
+                pose.pushPose();
+                pose.translate(at[0], at[1] + 0.025f, at[2]);
+                float rock = 0.25f * Mth.sin(time * 0.09f + U * 2.5f) * lively + belly * 0.8f * Mth.sin((left + TIES[k]) / run * Mth.PI);
+                pose.mulPose(alongX ? com.mojang.math.Axis.XP.rotation(rock) : com.mojang.math.Axis.ZP.rotation(-rock));
+                NetDraw.box(wood, pose.last(), alongX ? 0.09f : 0.05f, 0.045f, alongX ? 0.05f : 0.09f, 1 / 16f, 2 / 16f, 4 / 16f, 4 / 16f, light);
+                pose.popPose();
+            }
         }
-        // a wooden stake at each end, driven into the bed and standing a little above the head rope
-        float stakeBottom = -0.12f, stakeTop = topY + 0.14f, half = (stakeTop - stakeBottom) / 2;
-        for (float s : new float[] {0.03f, len - 0.03f}) {
-            pose.pushPose();
-            pose.translate(0.5f * (1 - ax) + s * ax, stakeBottom + half, 0.5f * (1 - az) + s * az);
-            NetDraw.box(wood, pose.last(), 0.04f, half, 0.04f, 1 / 16f, 0, 3 / 16f, 1, light);
-            pose.popPose();
+        // a wooden stake at each open end of a row, from the bed (or the block below) up past the head rope
+        if (openLeft || openRight) {
+            float y0 = bottom ? -0.12f : 0, y1 = top ? TOP + 0.14f : 1, half = (y1 - y0) / 2;
+            for (float s : new float[] {0.03f, 0.97f}) {
+                if (s < 0.5f ? !openLeft : !openRight) continue;
+                pose.pushPose();
+                pose.translate(0.5f * (1 - ax) + s * ax, y0 + half, 0.5f * (1 - az) + s * az);
+                NetDraw.box(wood, pose.last(), 0.04f, half, 0.04f, 1 / 16f, 0, 3 / 16f, 1, light);
+                pose.popPose();
+            }
         }
-        VertexConsumer stone = buffers.getBuffer(RenderType.entityCutoutNoCull(SINKER));
-        for (float[] bottom : sinkerAt) {
-            pose.pushPose();
-            pose.translate(bottom[0], bottom[1] - 0.005f, bottom[2]);
-            NetDraw.box(stone, pose.last(), 0.045f, 0.04f, 0.045f, 0.2f, 0.2f, 0.5f, 0.45f, light);
-            pose.popPose();
+        if (bottom) {
+            VertexConsumer stone = buffers.getBuffer(RenderType.entityCutoutNoCull(SINKER));
+            for (float t : TIES) {
+                float[] at = at(footLine, t);
+                pose.pushPose();
+                pose.translate(at[0], at[1] - 0.005f, at[2]);
+                NetDraw.box(stone, pose.last(), 0.045f, 0.04f, 0.045f, 0.2f, 0.2f, 0.5f, 0.45f, light);
+                pose.popPose();
+            }
         }
-        renderCatch(net, cols, rows, stride, alongX, time, partialTick, pose, buffers, light);
+        if (head != null) renderCatch(head, net, pos.subtract(headPos), cols, rows, stride, alongX, time, partialTick, pose, buffers, light);
+    }
+
+    /** Whether the block at p is part of the same net, hanging the same way. */
+    private static boolean same(Level level, BlockPos p, BlockPos headPos, boolean alongX) {
+        if (!(level.getBlockEntity(p) instanceof SetNetBlockEntity other) || !other.headPos().equals(headPos)) return false;
+        BlockState s = other.getBlockState();
+        return !s.hasProperty(SetNetBlock.FACING) || (s.getValue(SetNetBlock.FACING).getAxis() == Direction.Axis.Z) == alongX;
     }
 
     /**
-     * The catch caught in the mesh: each fish's own model (or its item, for a catch with no creature), spread over the
-     * netting where it hangs, lying along the net with its head through a mesh and twitching now and then.
+     * The fish caught in the net that hang on this block: each fish of the head's catch list belongs to one block of
+     * the net, picked at random but steadily, and sits at its own random spot and slant on that block's mesh.
      */
-    private void renderCatch(SetNetBlockEntity setNet, int cols, int rows, int stride, boolean alongX, float time, float partialTick,
-                             PoseStack pose, MultiBufferSource buffers, int light) {
-        java.util.List<String> shown = setNet.clientShown;
-        int n = shown.size();
-        if (n == 0) return;
-        net.minecraft.world.level.Level level = setNet.getLevel();
-        for (int k = 0; k < n; k++) {
+    private void renderCatch(SetNetBlockEntity head, SetNetBlockEntity block, BlockPos offset, int cols, int rows, int stride, boolean alongX,
+                             float time, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+        List<String> shown = head.clientShown;
+        List<BlockPos> members = head.memberOffsets();
+        int index = members.indexOf(offset);
+        if (shown.isEmpty() || index < 0) return;
+        Level level = block.getLevel();
+        for (int k = 0; k < shown.size(); k++) {
+            RandomSource rand = RandomSource.create(head.getBlockPos().asLong() * 31 + k * 7919L);
+            if (rand.nextInt(members.size()) != index) continue;
             String id = shown.get(k);
-            // a random but steady spot on the sheet for each fish, from the net's position and the fish's place in it
-            net.minecraft.util.RandomSource rand = net.minecraft.util.RandomSource.create(setNet.getBlockPos().asLong() * 31 + k * 7919L);
-            float u = 0.04f + 0.92f * rand.nextFloat();
-            float v = 0.12f + 0.76f * rand.nextFloat();
+            float u = 0.08f + 0.84f * rand.nextFloat();
+            float v = 0.15f + 0.7f * rand.nextFloat();
             float tilt = -35 + 70 * rand.nextFloat();
             boolean flip = rand.nextBoolean();
-            int i = Math.round(u * cols), j = Math.round(v * rows);
-            int c = i * stride + j;
-            float x = xyz[3 * c], y = xyz[3 * c + 1], z = xyz[3 * c + 2];
+            int c = Math.round(u * cols) * stride + Math.round(v * rows);
             float twitch = 0.5f + 0.5f * Mth.sin(time * 0.09f + k * 2.1f);
             twitch = twitch * twitch * twitch * twitch; // mostly still, a flick now and then
             pose.pushPose();
-            pose.translate(x, y - 0.12f, z);
-            // lying along the net, facing either way, swinging a little on its mesh
+            pose.translate(xyz[3 * c], xyz[3 * c + 1] - 0.12f, xyz[3 * c + 2]);
             float yaw = (alongX ? 90 : 0) + (flip ? 180 : 0) + 25 * twitch * Mth.sin(time * 0.8f + k);
             pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
-            // each hangs at its own slant where it caught, nose up or down
             pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(tilt + 6 * Mth.sin(time * 0.05f + k)));
             pose.scale(0.6f, 0.6f, 0.6f);
             if (id.startsWith("e:")) {
-                net.minecraft.world.entity.Entity model = setNet.clientModels.computeIfAbsent(id, key ->
+                net.minecraft.world.entity.Entity model = head.clientModels.computeIfAbsent(id, key ->
                     net.minecraft.world.entity.EntityType.byString(key.substring(2)).map(type -> type.create(level)).orElse(null));
                 if (model != null) {
                     model.tickCount = (int) time + k * 11;
@@ -212,7 +242,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
                     renderer.render(model, 0, partialTick, pose, buffers, light);
                 }
             } else if (id.startsWith("i:")) {
-                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id.substring(2)));
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse(id.substring(2)));
                 Minecraft.getInstance().getItemRenderer().renderStatic(new net.minecraft.world.item.ItemStack(item),
                     net.minecraft.world.item.ItemDisplayContext.GROUND, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
                     pose, buffers, level, k);
@@ -231,8 +261,8 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     }
 
     /**
-     * Works out, about once a second, how the water pushes this net: the flow of TFC's river water around it (or
-     * of any flowing water), projected across the net. Rivers without a readable flow still push a little one way.
+     * Works out, about once a second, how the water pushes a net: the flow of TFC's river water around it (or of any
+     * flowing water), projected across the net. Rivers without a readable flow still push a little one way.
      */
     private static void updateCurrent(SetNetBlockEntity net, Level level, BlockPos pos, float nx, float nz) {
         long now = level.getGameTime();
@@ -259,9 +289,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
 
     @Override
     public AABB getRenderBoundingBox(SetNetBlockEntity net) {
-        BlockPos pos = net.getBlockPos();
-        if (!net.isHead()) return new AABB(pos);
-        return new AABB(pos).minmax(new AABB(pos.relative(net.along(), net.length() - 1).above(net.height() - 1))).inflate(1.0, 0.3, 1.0);
+        return new AABB(net.getBlockPos()).inflate(0.6, 0.3, 0.6);
     }
 
     @Override

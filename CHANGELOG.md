@@ -1,3 +1,13 @@
+# Firma Nets 1.7.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Net height from its ends:** a piece of set net is one layer high when both ends are at the same height. When the second end is higher, picked on the side of a bank or wall, the piece reaches up to it, at most `maxHeight` (3). It no longer fills the water's depth by itself. Picking too tall a piece says "Too tall: 3 blocks at most".
+- **Nets of any shape:** every set net that touches another, face to face, joins it into one net, whatever their shapes: a long low run and a tall stretch beside it, a step down a riverbed, and so on. A net can hold up to `maxNetBlocks` (64) blocks; a piece that would go past that stays a net of its own. Each piece is still strung in a straight line, up to `maxLength` (16) long.
+- Each block of net now draws its own stretch of netting and works out from its neighbours where it sits: the belly is largest in the middle of a run, a head rope with floats runs along every top edge, sinkers along every bottom edge, and a stake stands at every open end. Neighbouring blocks meet without seams. The catch hangs spread over all of the net's blocks.
+
+## Compatibility
+- Nets from 1.1 to 1.6 (saved as length and height) load as the same blocks in the new shape format (`Members`).
+
 # Firma Nets 1.6.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

@@ -149,6 +149,13 @@ public class NetGameTests {
         click(h, player, onTopOf);
     }
 
+    /** Uses the held Set Net on one face of a block (the side of a wall, say). */
+    private static void clickFace(GameTestHelper h, Player player, BlockPos block, Direction face) {
+        BlockPos abs = h.absolutePos(block);
+        Vec3 hit = Vec3.atCenterOf(abs).relative(face, 0.5);
+        FNItems.SET_NET.get().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, abs, false)));
+    }
+
     /** Puts count more Set Nets in the player's inventory. */
     private static void giveNets(Player player, int count) {
         for (int i = 0; i < count; i++) player.getInventory().add(new ItemStack(FNItems.SET_NET.get()));
@@ -174,7 +181,7 @@ public class NetGameTests {
      */
     @GameTest(template = T)
     public static void setNetSpansTwoEnds(GameTestHelper h) {
-        pool(h, Blocks.WATER, 2, 2, 8);
+        pool(h, Blocks.WATER, 2, 2, 7);
         Player player = h.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
 
@@ -187,10 +194,10 @@ public class NetGameTests {
 
         // with only 6 nets a 6-long net can only be 1 high: here it gets 18 for the full 3
         giveNets(player, 17);
-        // east end first, then the west end
-        click(h, player, new BlockPos(8, 1, 5));
+        // east end first, picked up the side of the east wall 3 blocks high, then the west end on the bed
+        clickFace(h, player, new BlockPos(9, 4, 5), Direction.WEST);
         click(h, player, new BlockPos(3, 1, 5));
-        // the pool is 4 deep: the net hangs 3 high, leaving one block of water above it
+        // it reaches from the bed up to the end picked on the wall: 3 high, one block of water above it
         for (int x = 3; x <= 8; x++) {
             for (int y = 2; y <= 4; y++) check(h, h.getBlockState(new BlockPos(x, y, 5)).is(FNBlocks.SET_NET.get()), "no net block at x=" + x + " y=" + y);
             check(h, !h.getBlockState(new BlockPos(x, 5, 5)).is(FNBlocks.SET_NET.get()), "the net reaches the surface at x=" + x);
@@ -242,12 +249,33 @@ public class NetGameTests {
         click(h, player, new BlockPos(3, 1, 5));
         click(h, player, new BlockPos(5, 1, 5));
         SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
-        check(h, head.isHead() && head.length() == 6 && head.height() == 3, "the two nets did not join into one 6 by 3 net");
+        check(h, head.isHead() && head.length() == 6 && head.height() == 1, "the two nets did not join into one 6 long net");
         SetNetBlockEntity old = h.getBlockEntity(new BlockPos(6, 2, 5));
         check(h, !old.isHead() && old.head() == head, "the first net's head does not lead to the joined net");
         int fish = 0;
         for (int i = 0; i < head.container().getContainerSize(); i++) fish += head.container().getItem(i).getCount();
         check(h, fish == 2, "the first net's catch was lost in the join, " + fish + " left");
+        h.succeed();
+    }
+
+    /** Nets join whatever their shapes: a low piece and a tall piece beside it make one net of both. */
+    @GameTest(template = T)
+    public static void setNetsJoinIntoAnyShape(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 7);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        giveNets(player, 20);
+        // a low piece, 3 long and 1 high, on the bed
+        click(h, player, new BlockPos(3, 1, 5));
+        click(h, player, new BlockPos(5, 1, 5));
+        // a tall piece beside it, from the bed up the side of the east wall: 3 long and 3 high
+        click(h, player, new BlockPos(6, 1, 5));
+        clickFace(h, player, new BlockPos(9, 4, 5), Direction.WEST);
+        SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
+        check(h, head.isHead() && head.blocks() == 12, "the low and tall pieces should be one net of 12 blocks, the head has " + head.blocks());
+        SetNetBlockEntity corner = h.getBlockEntity(new BlockPos(8, 4, 5));
+        check(h, corner.head() == head, "the tall piece's top corner is not part of the joined net");
+        check(h, !h.getBlockState(new BlockPos(4, 3, 5)).is(FNBlocks.SET_NET.get()), "the low piece grew taller");
         h.succeed();
     }
 
@@ -262,7 +290,7 @@ public class NetGameTests {
         click(h, player, new BlockPos(7, 1, 5));
         SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
         EntityType<?> bluegill = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tfc:bluegill"));
-        Entity fish = h.spawn(bluegill, new Vec3(5.5, 3.2, 5.5));
+        Entity fish = h.spawn(bluegill, new Vec3(5.5, 2.4, 5.5));
         call(head, SetNetBlockEntity.class, "catchSwimmers", new Class<?>[] {ServerLevel.class}, h.getLevel());
         check(h, fish.isRemoved(), "a bluegill in the netting swam free");
         int caught = 0;

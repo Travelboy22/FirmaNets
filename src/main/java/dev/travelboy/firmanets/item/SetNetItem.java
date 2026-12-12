@@ -34,9 +34,10 @@ import dev.travelboy.firmanets.catching.WaterType;
 
 /**
  * The Set Net item. A net is strung between two ends: use the item on the spot for one end, then on the spot for
- * the other end, in a straight line east-west or north-south. The net runs at the first end's height and hangs as
- * tall as the water allows there, up to {@code maxHeight} blocks, always with {@code minWaterAbove} water above it
- * (so boats pass over it). It is at most {@code maxLength} blocks long. Using it on the first end again makes a one-block net; sneak-use in the air drops
+ * the other end, in a straight line east-west or north-south. It is one layer high when both ends are at the same
+ * height; when one end is higher (picked on the side of a bank or wall) it reaches up to it, at most {@code maxHeight}
+ * blocks, always with {@code minWaterAbove} water above it (so boats pass over it). It is at most {@code maxLength}
+ * blocks long and takes one Set Net per block. Using it on the first end again makes a one-block net; sneak-use in the air drops
  * the first end. The first end is kept on the item ({@code minecraft:custom_data}, key {@value #START}).
  */
 public class SetNetItem extends BlockItem {
@@ -143,28 +144,26 @@ public class SetNetItem extends BlockItem {
         int length = Math.max(Math.abs(dx), Math.abs(dz)) + 1;
         int max = FNConfig.MAX_LENGTH.get();
         if (length > max) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.too_long", max));
-        if (nets < length) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.need_nets", length, nets));
+        // one layer, unless one end is higher (picked up a bank or wall): then it reaches up to it
+        int height = Math.abs(target.getY() - start.getY()) + 1;
+        int maxHeight = FNConfig.MAX_HEIGHT.get();
+        if (height > maxHeight) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.too_tall", maxHeight));
+        if (nets < length * height) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.need_nets", length * height, nets));
         Direction along = dx != 0 ? Direction.EAST : dz != 0 ? Direction.SOUTH : null;
         // the head is the bottom block at the west or north end
-        BlockPos head = dx < 0 || dz < 0 ? new BlockPos(target.getX(), start.getY(), target.getZ()) : start;
+        int bottom = Math.min(start.getY(), target.getY());
+        BlockPos west = dx < 0 || dz < 0 ? target : start;
+        BlockPos head = new BlockPos(west.getX(), bottom, west.getZ());
         Direction step = along == null ? Direction.EAST : along;
-        int height = Math.min(FNConfig.MAX_HEIGHT.get(), nets / length);
-        BlockPos blocked = null;
-        for (int i = 0; i < length; i++) {
-            BlockPos p = head.relative(step, i);
-            int h = heightAt(level, p, height);
-            if (h == 0) {
-                blocked = p;
-                break;
-            }
-            height = Math.min(height, h);
-        }
-        List<BlockPos> blocks = new ArrayList<>(length * Math.max(1, height));
-        for (int y = 0; y < Math.max(1, height); y++) {
+        List<BlockPos> blocks = new ArrayList<>(length * height);
+        for (int y = 0; y < height; y++) {
             for (int i = 0; i < length; i++) blocks.add(head.relative(step, i).above(y));
         }
-        if (blocked != null) {
-            return new Span(blocks, length, 1, along, Component.translatable("firmanets.message.blocked_at", blocked.getX(), blocked.getY(), blocked.getZ()));
+        for (int i = 0; i < length; i++) {
+            BlockPos p = head.relative(step, i);
+            if (heightAt(level, p, height) < height) {
+                return new Span(blocks, length, height, along, Component.translatable("firmanets.message.blocked_at", p.getX(), p.getY(), p.getZ()));
+            }
         }
         return new Span(blocks, length, height, along, null);
     }
@@ -211,7 +210,7 @@ public class SetNetItem extends BlockItem {
         int damage = player == null ? stack.getDamageValue() : takeNets(player, stack, span.blocks().size());
         for (BlockPos p : span.blocks()) {
             if (!(level.getBlockEntity(p) instanceof SetNetBlockEntity net)) continue;
-            if (p.equals(head)) net.setupHead(span.length(), span.height(), along, damage);
+            if (p.equals(head)) net.setupHead(span.blocks(), damage);
             else net.setupPart(head);
         }
         setStart(stack, level, null);
@@ -219,8 +218,8 @@ public class SetNetItem extends BlockItem {
         // a net strung end to end with another joins it
         SetNetBlockEntity joined = level.getBlockEntity(head) instanceof SetNetBlockEntity net ? net.joinNeighbours() : null;
         if (player != null) {
-            message(player, level, joined != null && joined.length() > span.length()
-                ? Component.translatable("firmanets.message.net_joined", joined.length(), joined.height())
+            message(player, level, joined != null && joined.blocks() > span.blocks().size()
+                ? Component.translatable("firmanets.message.net_joined", joined.blocks())
                 : Component.translatable("firmanets.message.net_set", span.length(), span.height()));
         }
         if (player == null) stack.shrink(1);
