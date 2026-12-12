@@ -236,7 +236,7 @@ public class CastNetEntity extends Projectile {
         if (water != null && random.nextDouble() < FNConfig.CAST_TABLE_CHANCE.get()) {
             List<ItemStack> extra = CatchRoller.roll(level, at, CatchRoller.CAST_NET, water, WaterType.depthAbove(level, at, 64), random, player);
             caught.addAll(extra);
-            for (ItemStack stack : extra) shown.add(shownFor(stack));
+            for (ItemStack stack : extra) shown.add(CatchRoller.shownFor(stack));
         }
         setShown(shown);
         level.playSound(null, getX(), getY(), getZ(), SoundEvents.FISH_SWIM, SoundSource.PLAYERS, 0.6f, 1f);
@@ -249,19 +249,6 @@ public class CastNetEntity extends Projectile {
     private static boolean inNetWater(ServerLevel level, LivingEntity e) {
         return FNTags.isNetWater(level.getFluidState(e.blockPosition()))
             || FNTags.isNetWater(level.getFluidState(BlockPos.containing(e.getBoundingBox().getCenter())));
-    }
-
-    /**
-     * How a catch from the table is drawn: the creature it comes from when there is one (TFC's raw fish items
-     * {@code tfc:food/<fish>} come from the {@code tfc:<fish>} creature), otherwise the item itself.
-     */
-    private static String shownFor(ItemStack stack) {
-        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        String path = key.getPath().startsWith("food/") ? key.getPath().substring(5) : key.getPath();
-        var creature = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(key.getNamespace(), path);
-        if (net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(creature)) return "e:" + creature;
-        if (key.getNamespace().equals("minecraft") && path.equals("pufferfish")) return "e:minecraft:pufferfish";
-        return "i:" + key;
     }
 
     /** Server: starts pulling the net back to its thrower; the catch is handed over when it arrives. */

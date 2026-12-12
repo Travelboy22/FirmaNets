@@ -45,7 +45,7 @@ public final class CatchRoller {
     public static final String SET_NET = "set_net";
     public static final String CAST_NET = "cast_net";
 
-    private static final GameProfile NET_PROFILE = new GameProfile(UUID.fromString("5c1f7f0e-3d0b-4b8e-9d55-6a1c0f2b7e11"), "[Firma Nets]");
+    public static final GameProfile NET_PROFILE = new GameProfile(UUID.fromString("5c1f7f0e-3d0b-4b8e-9d55-6a1c0f2b7e11"), "[Firma Nets]");
 
     private CatchRoller() {}
 
@@ -139,6 +139,18 @@ public final class CatchRoller {
         out.removeIf(ItemStack::isEmpty);
         out.forEach(FoodCapability::setCreatedNow);
         return out;
+    }
+
+    /**
+     * How a catch is drawn in a net: "e:&lt;creature&gt;" for the creature it comes from when there is one (TFC's raw fish
+     * items {@code tfc:food/<fish>} come from the {@code tfc:<fish>} creature), otherwise "i:&lt;item&gt;".
+     */
+    public static String shownFor(ItemStack stack) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String path = key.getPath().startsWith("food/") ? key.getPath().substring(5) : key.getPath();
+        var creature = ResourceLocation.fromNamespaceAndPath(key.getNamespace(), path);
+        if (net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(creature)) return "e:" + creature;
+        return "i:" + key;
     }
 
     /** Rolls a creature's loot table as if {@code killer} had killed it (TFC fish only drop to player kills). */

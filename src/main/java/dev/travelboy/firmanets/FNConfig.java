@@ -19,6 +19,7 @@ public final class FNConfig {
     public static final ModConfigSpec.IntValue SHARE_RADIUS;
     public static final ModConfigSpec.DoubleValue SAME_NET_CROWDING;
     public static final ModConfigSpec.IntValue MAX_LENGTH;
+    public static final ModConfigSpec.IntValue MAX_HEIGHT;
     public static final ModConfigSpec.DoubleValue OFF_SEASON_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue KEEP_FRESH;
     public static final ModConfigSpec.IntValue MEND_PER_FIBER;
@@ -56,6 +57,8 @@ public final class FNConfig {
             .defineInRange("sameNetCrowding", 0.25, 0.0, 1.0);
         MAX_LENGTH = b.comment("Longest set net, in blocks, from one end to the other. Default 16. Range 1 to 64.")
             .defineInRange("maxLength", 16, 1, 64);
+        MAX_HEIGHT = b.comment("Tallest set net, in blocks. A net hangs as tall as the water allows, up to this, with minWaterAbove water left above it. Default 3. Range 1 to 8.")
+            .defineInRange("maxHeight", 3, 1, 8);
         OFF_SEASON_MULTIPLIER = b.comment("Weight of a fish outside its months (TFC freshwater fish run from May to October, by hemisphere). Default 0.25. 0 means none out of season. Range 0.0 to 1.0.")
             .defineInRange("offSeasonMultiplier", 0.25, 0.0, 1.0);
         KEEP_FRESH = b.comment("Fish in a set net are still alive and do not decay; TFC decay starts when they are taken out. Default true.")

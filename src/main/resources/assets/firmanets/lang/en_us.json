@@ -23,5 +23,5 @@
   "firmanets.message.not_straight": "Ends must line up east-west or north-south",
   "firmanets.message.too_long": "Too long: %s blocks at most",
   "firmanets.message.blocked_at": "No room for the net at %s, %s, %s",
-  "firmanets.message.net_set": "Set net strung: %s blocks long"
+  "firmanets.message.net_set": "Set net strung: %s long, %s high"
 }

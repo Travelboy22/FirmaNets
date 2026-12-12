@@ -44,7 +44,11 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     private float[] xyz = new float[0], uv = new float[0];
     private int[] shade = new int[0];
 
-    public SetNetRenderer(BlockEntityRendererProvider.Context context) {}
+    private final net.minecraft.client.renderer.entity.EntityRenderDispatcher entities;
+
+    public SetNetRenderer(BlockEntityRendererProvider.Context context) {
+        this.entities = context.getEntityRenderer();
+    }
 
     @Override
     public void render(SetNetBlockEntity net, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
@@ -52,18 +56,21 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
         if (level == null || !net.isHead()) return; // the head draws the whole net
         BlockPos pos = net.getBlockPos();
         int len = net.length();
+        int high = net.height();
+        // the head rope sits this far up: near the top of the net's top block
+        float topY = high - 1 + TOP;
         boolean alongX = net.along().getAxis() == Direction.Axis.X;
         // a: along the net; n: across it (the way the current pushes the belly)
         float ax = alongX ? 1 : 0, az = alongX ? 0 : 1, nx = alongX ? 0 : 1, nz = alongX ? 1 : 0;
         float worldAlong = alongX ? pos.getX() : pos.getZ();
 
-        updateCurrent(net, level, pos.relative(net.along(), len / 2), nx, nz);
+        updateCurrent(net, level, pos.relative(net.along(), len / 2).above((high - 1) / 2), nx, nz);
         float time = (float) (level.getGameTime() % 240000L) + partialTick;
 
         double dist = net.distanceSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
         int perBlock = dist > 40 * 40 ? 4 : dist > 12 * 12 ? 8 : 16;
         int cols = Math.min(192, perBlock * len);
-        int rows = dist > 40 * 40 ? 3 : dist > 12 * 12 ? 6 : 12;
+        int rows = (dist > 40 * 40 ? 3 : dist > 12 * 12 ? 6 : 12) * high;
 
         // how hard the water pushes across the net (signed) and how lively it is
         float push = net.clientPush;
@@ -98,7 +105,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
                     + 0.010f * Mth.sin(time * 0.29f + U * 7.0f + v * 9.0f)) * lively * (0.35f + 0.65f * env) * (0.25f + 0.75f * pin);
                 float sway = 0.03f * Mth.sin(time * 0.06f + v * 2.3f + U * 0.7f) * env * lively * pin;
                 float across = bulge + ripple;
-                float y = BOTTOM + v * (TOP - BOTTOM + topDip + bob) - 0.35f * across * across * env;
+                float y = BOTTOM + v * (topY - BOTTOM + topDip + bob) - 0.35f * across * across * env;
                 float x = 0.5f * (1 - ax) + s * ax + across * nx + sway * ax;
                 float z = 0.5f * (1 - az) + s * az + across * nz + sway * az;
                 int k = i * stride + j;
@@ -106,7 +113,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
                 xyz[3 * k + 1] = y;
                 xyz[3 * k + 2] = z;
                 uv[2 * k] = s;
-                uv[2 * k + 1] = 1 - (BOTTOM + v * (TOP - BOTTOM));
+                uv[2 * k + 1] = high - (BOTTOM + v * (topY - BOTTOM));
                 // deeper in a fold (bulged far from the plane) reads a touch darker, the head rope a touch lighter
                 shade[k] = (int) Mth.clamp(236 - Math.abs(across) * 110 + v * 19, 150, 255);
                 if (j == rows) head[i] = new float[] {x, y, z};
@@ -143,7 +150,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
             pose.popPose();
         }
         // a wooden stake at each end, driven into the bed and standing a little above the head rope
-        float stakeBottom = -0.12f, stakeTop = TOP + 0.14f, half = (stakeTop - stakeBottom) / 2;
+        float stakeBottom = -0.12f, stakeTop = topY + 0.14f, half = (stakeTop - stakeBottom) / 2;
         for (float s : new float[] {0.03f, len - 0.03f}) {
             pose.pushPose();
             pose.translate(0.5f * (1 - ax) + s * ax, stakeBottom + half, 0.5f * (1 - az) + s * az);
@@ -155,6 +162,61 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
             pose.pushPose();
             pose.translate(bottom[0], bottom[1] - 0.005f, bottom[2]);
             NetDraw.box(stone, pose.last(), 0.045f, 0.04f, 0.045f, 0.2f, 0.2f, 0.5f, 0.45f, light);
+            pose.popPose();
+        }
+        renderCatch(net, cols, rows, stride, alongX, time, partialTick, pose, buffers, light);
+    }
+
+    /**
+     * The catch caught in the mesh: each fish's own model (or its item, for a catch with no creature), spread over the
+     * netting where it hangs, lying along the net with its head through a mesh and twitching now and then.
+     */
+    private void renderCatch(SetNetBlockEntity setNet, int cols, int rows, int stride, boolean alongX, float time, float partialTick,
+                             PoseStack pose, MultiBufferSource buffers, int light) {
+        java.util.List<String> shown = setNet.clientShown;
+        int n = shown.size();
+        if (n == 0) return;
+        net.minecraft.world.level.Level level = setNet.getLevel();
+        for (int k = 0; k < n; k++) {
+            String id = shown.get(k);
+            // a random but steady spot on the sheet for each fish, from the net's position and the fish's place in it
+            net.minecraft.util.RandomSource rand = net.minecraft.util.RandomSource.create(setNet.getBlockPos().asLong() * 31 + k * 7919L);
+            float u = 0.04f + 0.92f * rand.nextFloat();
+            float v = 0.12f + 0.76f * rand.nextFloat();
+            float tilt = -35 + 70 * rand.nextFloat();
+            boolean flip = rand.nextBoolean();
+            int i = Math.round(u * cols), j = Math.round(v * rows);
+            int c = i * stride + j;
+            float x = xyz[3 * c], y = xyz[3 * c + 1], z = xyz[3 * c + 2];
+            float twitch = 0.5f + 0.5f * Mth.sin(time * 0.09f + k * 2.1f);
+            twitch = twitch * twitch * twitch * twitch; // mostly still, a flick now and then
+            pose.pushPose();
+            pose.translate(x, y - 0.12f, z);
+            // lying along the net, facing either way, swinging a little on its mesh
+            float yaw = (alongX ? 90 : 0) + (flip ? 180 : 0) + 25 * twitch * Mth.sin(time * 0.8f + k);
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+            // each hangs at its own slant where it caught, nose up or down
+            pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(tilt + 6 * Mth.sin(time * 0.05f + k)));
+            pose.scale(0.6f, 0.6f, 0.6f);
+            if (id.startsWith("e:")) {
+                net.minecraft.world.entity.Entity model = setNet.clientModels.computeIfAbsent(id, key ->
+                    net.minecraft.world.entity.EntityType.byString(key.substring(2)).map(type -> type.create(level)).orElse(null));
+                if (model != null) {
+                    model.tickCount = (int) time + k * 11;
+                    if (model instanceof net.minecraft.world.entity.LivingEntity living) {
+                        living.yBodyRot = living.yBodyRotO = 0;
+                        living.yHeadRot = living.yHeadRotO = 0;
+                    }
+                    @SuppressWarnings("unchecked")
+                    var renderer = (net.minecraft.client.renderer.entity.EntityRenderer<net.minecraft.world.entity.Entity>) entities.getRenderer(model);
+                    renderer.render(model, 0, partialTick, pose, buffers, light);
+                }
+            } else if (id.startsWith("i:")) {
+                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id.substring(2)));
+                Minecraft.getInstance().getItemRenderer().renderStatic(new net.minecraft.world.item.ItemStack(item),
+                    net.minecraft.world.item.ItemDisplayContext.GROUND, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                    pose, buffers, level, k);
+            }
             pose.popPose();
         }
     }
@@ -199,7 +261,7 @@ public class SetNetRenderer implements BlockEntityRenderer<SetNetBlockEntity> {
     public AABB getRenderBoundingBox(SetNetBlockEntity net) {
         BlockPos pos = net.getBlockPos();
         if (!net.isHead()) return new AABB(pos);
-        return new AABB(pos).minmax(new AABB(pos.relative(net.along(), net.length() - 1))).inflate(1.0, 0.3, 1.0);
+        return new AABB(pos).minmax(new AABB(pos.relative(net.along(), net.length() - 1).above(net.height() - 1))).inflate(1.0, 0.3, 1.0);
     }
 
     @Override

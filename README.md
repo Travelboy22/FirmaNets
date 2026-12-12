@@ -27,7 +27,7 @@ R R R
 ```
 
 **Stringing it**
-- Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). The net hangs at the first end's height.
+- Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). The net hangs from the first end's height as tall as the water allows, up to 3 blocks (config), with a block of water left above it.
 - While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net; sneak-use in the air to start over.
 - Every block of it must be in water with at least one block of water above, so it is always below the surface.
 - It is one net: breaking any block takes all of it down and gives back the Set Net with its wear, and its catch.
@@ -43,6 +43,7 @@ R R R
 
 **How fast it catches**
 - Full speed is about one fish every 2 in-game hours, with three or more blocks of water above the net. With only one block above, it catches half as fast.
+- Live fish that swim into the netting are caught too, and the catch hangs in the mesh, each fish drawn with its own model.
 - Each block of a net fishes. Blocks of other nets within 4 blocks share the fish: a block with n of them nearby catches 1/(n+1) as fast. Blocks of the same net count a quarter as much, so a longer net catches more, though not in full proportion.
 - Time away counts. When the chunk loads again, the net catches up on the time that passed, up to three days by default.
 
@@ -98,6 +99,7 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.shareRadius` | 4 | Radius in which nets share fish; 0 turns sharing off |
 | `set_net.sameNetCrowding` | 0.25 | How much blocks of one net crowd each other, against 1.0 for another net |
 | `set_net.maxLength` | 16 | Longest set net, in blocks |
+| `set_net.maxHeight` | 3 | Tallest set net, in blocks |
 | `set_net.offSeasonMultiplier` | 0.25 | Weight of a fish outside its months; also lowers the catch rate in step |
 | `set_net.keepFresh` | true | Fish in a set net don't decay |
 | `set_net.mendPerFiber` | 16 | Durability per jute fiber |
@@ -159,6 +161,7 @@ The defaults follow TFC's biome spawn lists. `tools/gen_catch.py` writes them.
 | `#firmanets:net_mending` (item) | `tfc:jute_fiber` | Items that mend nets |
 | `#firmanets:mendable_nets` (item) | both nets | Nets the crafting-grid mending recipe takes |
 | `#firmanets:cast_net_catchable` (entity type) | `#tfc:small_fish` | Live creatures a cast net takes |
+| `#firmanets:set_net_catchable` (entity type) | `#firmanets:cast_net_catchable` | Live creatures a set net takes when they swim into it |
 | `#firmanets:net_water` (fluid) | `#tfc:any_infinite_water` | Water a set net can go in and a cast net opens in (fresh, river, salt, spring) |
 
 ### Recipes

@@ -238,7 +238,7 @@ public final class AimOverlay {
             SetNetItem.Span span = SetNetItem.spanFor(mc.level, start, target);
             boolean ok = span.problem() == null;
             for (BlockPos b : span.blocks()) {
-                boolean good = ok || SetNetItem.problemAt(mc.level, b) == null;
+                boolean good = ok || SetNetItem.heightAt(mc.level, new BlockPos(b.getX(), start.getY(), b.getZ()), 1) > 0;
                 box(vc, p, b, 0.06f, 255, good ? 255 : 120, good ? 255 : 120, ok ? 70 : 60);
             }
             if (span.blocks().isEmpty()) box(vc, p, target, 0.06f, 255, 120, 120, 60);

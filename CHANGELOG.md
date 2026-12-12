@@ -1,3 +1,14 @@
+# Firma Nets 1.3.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Set Net height:** a set net now hangs as tall as the water lets it, up to `maxHeight` blocks (default 3), always with `minWaterAbove` water left above it so boats pass over. It runs from the first end's height and takes the shortest height the water allows anywhere along it. Every block of it fishes and crowds the rest at `sameNetCrowding`. The catch holds one row of 9 per two blocks of net, up to six rows.
+- **Set Net catches real fish:** live fish (`#firmanets:set_net_catchable`, by default the same creatures as the cast net) that swim into the netting are caught in it. Their drops go into the catch, and each costs one durability. The net still catches fish over time from the catch table as before.
+- **Catch shown in the set net:** the catch hangs in the mesh, each fish drawn with its own model (or its item, for a catch with no creature such as shellfish). Each one sits at its own random but steady spot and slant on the netting and twitches now and then. At most two per block of net and twelve in all are drawn, with every kind in the catch shown first.
+- **Cast Net:** mixed catches are spread evenly round the pouch, up to four to a layer, so each fish is clear.
+
+## Compatibility
+- Nets from 1.1 and 1.2 load as one-block-high nets.
+
 # Firma Nets 1.2.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

@@ -123,13 +123,15 @@ public class CastNetRenderer extends EntityRenderer<CastNetEntity> {
         int n = shown.size();
         for (int k = 0; k < n; k++) {
             String id = shown.get(k);
-            float a = k * 2.4f;
-            float rr = n == 1 ? 0 : 0.1f + 0.07f * (k % 3);
-            float y = -0.95f + 0.16f * (k / 3) + 0.03f * Mth.sin(age * 0.5f + k * 1.7f);
+            // up to four to a layer, evenly round the pouch and lying along it, the next layer a little higher
+            int layer = k / 4, inLayer = Math.min(4, n - layer * 4);
+            float a = (k % 4) * Mth.TWO_PI / inLayer + layer * 0.8f;
+            float rr = inLayer == 1 ? 0 : 0.22f;
+            float y = -1.0f + 0.22f * layer + 0.03f * Mth.sin(age * 0.5f + k * 1.7f);
             pose.pushPose();
             pose.translate(Mth.cos(a) * rr, y, Mth.sin(a) * rr);
             // they thrash a little in the mesh
-            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(a * 57.3f + 20 * Mth.sin(age * 0.35f + k)));
+            pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-a * 57.3f + 20 * Mth.sin(age * 0.35f + k)));
             pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(12 * Mth.sin(age * 0.55f + k * 1.3f)));
             pose.scale(0.7f, 0.7f, 0.7f);
             if (id.startsWith("e:")) {

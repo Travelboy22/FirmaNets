@@ -19,12 +19,12 @@
     {
       "type": "patchouli:text",
       "title": "Stringing a Net",
-      "text": "$(item)Use$() the net on the spot for one end, then on the spot for the other end. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart, and the net hangs at the first end's height.$(br2)A white outline shows where it will go. Use the same spot twice for a short net; $(item)sneak-use$() in the air to start over."
+      "text": "$(item)Use$() the net on the spot for one end, then on the spot for the other, in a straight line east-west or north-south, up to 16 blocks apart.$(br2)It hangs from the first end's height as tall as the water allows, up to 3 blocks, with a block of water left above it. Use the same spot twice for a short net; $(item)sneak-use$() in the air to start over."
     },
     {
       "type": "patchouli:text",
       "title": "What It Catches",
-      "text": "The fish that live in that water. $(thing)Salt water$(): cod, tropical fish and pufferfish, by sea temperature. $(thing)Lakes and rivers$(): the freshwater fish of the local climate. Lake trout keep to lakes.$(br2)Freshwater fish run from May to October; the rest of the year they are scarce."
+      "text": "The fish that live in that water, a little at a time, and any fish that swims into it.$(br2)$(thing)Salt water$(): cod, tropical fish and pufferfish, by sea temperature. $(thing)Lakes and rivers$(): the freshwater fish of the local climate. Lake trout keep to lakes. Freshwater fish run from May to October."
     },
     {
       "type": "patchouli:text",
@@ -34,7 +34,7 @@
     {
       "type": "patchouli:text",
       "title": "Taking the Catch",
-      "text": "$(item)Use$() any part of the net to open the whole net's catch: a longer net holds more. $(item)Sneak-use$() to haul it all in at once.$(br2)Fish in the net are still alive and do not spoil until you take them out. A full net stops catching."
+      "text": "The catch hangs in the mesh where you can see it. $(item)Use$() any part of the net to open it all: a bigger net holds more. $(item)Sneak-use$() to haul it all in at once.$(br2)Fish in the net are still alive and do not spoil until you take them out. A full net stops catching."
     },
     {
       "type": "patchouli:text",

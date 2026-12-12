@@ -15,6 +15,9 @@ public final class FNTags {
     /** Live creatures a Cast Net takes (default: #tfc:small_fish). */
     public static final TagKey<EntityType<?>> CAST_NET_CATCHABLE = TagKey.create(Registries.ENTITY_TYPE, FirmaNets.id("cast_net_catchable"));
 
+    /** Live creatures a Set Net takes when they swim into it (default: #firmanets:cast_net_catchable). */
+    public static final TagKey<EntityType<?>> SET_NET_CATCHABLE = TagKey.create(Registries.ENTITY_TYPE, FirmaNets.id("set_net_catchable"));
+
     /** Water a set net can sit in and a cast net opens in (default: #tfc:any_infinite_water, i.e. fresh, river, salt and spring). */
     public static final TagKey<Fluid> NET_WATER = TagKey.create(Registries.FLUID, FirmaNets.id("net_water"));
 

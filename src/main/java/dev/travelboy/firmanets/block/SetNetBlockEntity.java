@@ -39,8 +39,8 @@ import dev.travelboy.firmanets.registry.FNBlocks;
 import dev.travelboy.firmanets.registry.FNItems;
 
 /**
- * One block of a placed Set Net. A net is a straight line of these blocks between the two ends the player picked,
- * running east-west or north-south at one height. The block at the west or north end is the <b>head</b>: it holds
+ * One block of a placed Set Net. A net is a wall of these blocks, one to three high, along a straight line between
+ * the two ends the player picked, running east-west or north-south. The block at the west or north end is the <b>head</b>: it holds
  * the whole net's catch, wear and catch progress and draws the whole net. The other blocks only point back to it.
  *
  * <p>How catching works: every {@code checkInterval} ticks the head looks at how much TFC calendar time has passed
@@ -56,8 +56,9 @@ public class SetNetBlockEntity extends BlockEntity {
 
     /** Offset from this block to the head; zero on the head itself. */
     private BlockPos headOffset = BlockPos.ZERO;
-    /** Head only: number of blocks, and the direction from the head along the net (east or south). */
+    /** Head only: number of blocks along the net, rows of blocks up it (1 to 3), and the direction along it (east or south). */
     private int length = 1;
+    private int height = 1;
     private Direction along = Direction.EAST;
     private SimpleContainer container = newContainer(1);
     private int damage;
@@ -68,9 +69,14 @@ public class SetNetBlockEntity extends BlockEntity {
     /** Set when a creative player breaks the net: the net item is not dropped (the catch still is). */
     boolean noItemDrop;
 
+    /** Head: the catch changed, so the drawn fish need sending to players again. */
+    private boolean shownDirty;
     /** Client only, for the renderer: how the water pushes across the net, how lively it moves, and when that was read. */
     public float clientPush, clientLively;
     public long clientCurrentAt = Long.MIN_VALUE;
+    /** Client only: the catch to draw in the netting (see {@link #shownList}), and stand-in creatures to draw it with. */
+    public List<String> clientShown = List.of();
+    public final java.util.Map<String, net.minecraft.world.entity.Entity> clientModels = new java.util.HashMap<>();
 
     public SetNetBlockEntity(BlockPos pos, BlockState state) {
         super(FNBlockEntities.SET_NET.get(), pos, state);
@@ -100,6 +106,7 @@ public class SetNetBlockEntity extends BlockEntity {
             public void setChanged() {
                 super.setChanged();
                 SetNetBlockEntity.this.setChanged();
+                shownDirty = true;
             }
 
             @Override
@@ -127,18 +134,23 @@ public class SetNetBlockEntity extends BlockEntity {
     }
 
     public int length() { return length; }
+    public int height() { return height; }
+    public int blocks() { return length * height; }
     public Direction along() { return along; }
 
     /** Every block of the net, head first. Head only. */
     public List<BlockPos> parts() {
-        List<BlockPos> parts = new ArrayList<>(length);
-        for (int i = 0; i < length; i++) parts.add(worldPosition.relative(along, i));
+        List<BlockPos> parts = new ArrayList<>(length * height);
+        for (int y = 0; y < height; y++) {
+            for (int i = 0; i < length; i++) parts.add(worldPosition.relative(along, i).above(y));
+        }
         return parts;
     }
 
     /** Whether pos is one of this net's blocks. Head only. */
     public boolean contains(BlockPos pos) {
-        if (pos.getY() != worldPosition.getY()) return false;
+        int dy = pos.getY() - worldPosition.getY();
+        if (dy < 0 || dy >= height) return false;
         boolean x = along.getAxis() == Direction.Axis.X;
         int i = x ? pos.getX() - worldPosition.getX() : pos.getZ() - worldPosition.getZ();
         boolean inLine = x ? pos.getZ() == worldPosition.getZ() : pos.getX() == worldPosition.getX();
@@ -147,8 +159,8 @@ public class SetNetBlockEntity extends BlockEntity {
 
     /** Squared distance from a point to the nearest point of the net (head only). */
     public double distanceSqr(Vec3 p) {
-        Vec3 a = Vec3.atCenterOf(worldPosition);
-        Vec3 b = Vec3.atCenterOf(worldPosition.relative(along, length - 1));
+        Vec3 a = Vec3.atCenterOf(worldPosition).add(0, (height - 1) / 2.0, 0);
+        Vec3 b = Vec3.atCenterOf(worldPosition.relative(along, length - 1)).add(0, (height - 1) / 2.0, 0);
         Vec3 ab = b.subtract(a);
         double len2 = ab.lengthSqr();
         double t = len2 < 1e-6 ? 0 : Mth.clamp(p.subtract(a).dot(ab) / len2, 0, 1);
@@ -156,12 +168,13 @@ public class SetNetBlockEntity extends BlockEntity {
     }
 
     /** Head: makes this block the head of a net of the given length, carrying the item's wear. */
-    public void setupHead(int length, Direction along, int damage) {
+    public void setupHead(int length, int height, Direction along, int damage) {
         this.headOffset = BlockPos.ZERO;
         this.length = Math.max(1, length);
+        this.height = Math.max(1, height);
         this.along = along;
         this.damage = damage;
-        this.container = newContainer(this.length);
+        this.container = newContainer(this.length * this.height);
         this.progress = 0;
         this.lastTick = -1;
         sync();
@@ -182,7 +195,7 @@ public class SetNetBlockEntity extends BlockEntity {
 
     public SimpleContainer container() { return container; }
     public int getDamage() { return damage; }
-    public int rows() { return rowsFor(length); }
+    public int rows() { return rowsFor(blocks()); }
 
     public static int maxDamage() {
         return FNItems.SET_NET.get().getDefaultInstance().getMaxDamage();
@@ -206,6 +219,12 @@ public class SetNetBlockEntity extends BlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SetNetBlockEntity net) {
         if (!net.isHead()) return;
+        // live fish swimming into the net are caught in it
+        if ((level.getGameTime() + pos.asLong()) % 10 == 0) net.catchSwimmers((ServerLevel) level);
+        if (net.shownDirty) {
+            net.shownDirty = false;
+            net.sync();
+        }
         int interval = FNConfig.CHECK_INTERVAL.get();
         // Spread nets over the interval so they don't all work out their catch on the same tick
         if ((level.getGameTime() + pos.asLong()) % interval != 0) return;
@@ -251,6 +270,64 @@ public class SetNetBlockEntity extends BlockEntity {
             damage++;
         }
         if (isFull() || damage >= max) progress = 0;
+    }
+
+    /**
+     * Live fish ({@code #firmanets:set_net_catchable}) whose body touches the netting are caught: their drops go
+     * into the catch and they are gone, as a gill net takes them. Each one costs one durability, like any catch.
+     */
+    void catchSwimmers(ServerLevel level) {
+        if (isTorn() || isFull()) return;
+        Vec3 lo = Vec3.atLowerCornerOf(worldPosition);
+        Vec3 hi = Vec3.atLowerCornerOf(worldPosition.relative(along, length - 1)).add(1, height, 1);
+        // the netting hangs in the middle of the blocks, a hand's width thick
+        boolean x = along.getAxis() == Direction.Axis.X;
+        net.minecraft.world.phys.AABB box = x
+            ? new net.minecraft.world.phys.AABB(lo.x, lo.y, lo.z + 0.3, hi.x, hi.y, hi.z - 0.3)
+            : new net.minecraft.world.phys.AABB(lo.x + 0.3, lo.y, lo.z, hi.x - 0.3, hi.y, hi.z);
+        List<net.minecraft.world.entity.LivingEntity> fish = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box,
+            e -> e.isAlive() && e.getType().is(dev.travelboy.firmanets.FNTags.SET_NET_CATCHABLE));
+        if (fish.isEmpty()) return;
+        net.minecraft.world.entity.player.Player killer = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, CatchRoller.NET_PROFILE);
+        for (net.minecraft.world.entity.LivingEntity f : fish) {
+            if (isTorn() || isFull()) break;
+            List<ItemStack> caught = new ArrayList<>(CatchRoller.lootOf(level, f, killer));
+            BlockPos at = f.blockPosition();
+            if (NeoForge.EVENT_BUS.post(new NetCatchEvent(level, at, CatchRoller.SET_NET, null, caught)).isCanceled()) continue;
+            for (ItemStack stack : caught) container.addItem(stack);
+            f.discard();
+            damage++;
+            level.playSound(null, at, net.minecraft.sounds.SoundEvents.FISH_SWIM, net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 1.2f);
+        }
+        setChanged();
+    }
+
+    /**
+     * The catch to draw in the netting: one entry per kind of catch first, then more of each up to its count, at
+     * most two per block of net and twelve in all. Entries are "e:&lt;creature&gt;" or "i:&lt;item&gt;" as for the cast net.
+     */
+    public List<String> shownList() {
+        List<String> kinds = new ArrayList<>();
+        List<Integer> counts = new ArrayList<>();
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack s = container.getItem(i);
+            if (s.isEmpty()) continue;
+            kinds.add(CatchRoller.shownFor(s));
+            counts.add(s.getCount());
+        }
+        int max = Math.min(12, 2 * blocks());
+        List<String> out = new ArrayList<>();
+        for (int round = 0; out.size() < max; round++) {
+            boolean any = false;
+            for (int k = 0; k < kinds.size() && out.size() < max; k++) {
+                if (counts.get(k) > round) {
+                    out.add(kinds.get(k));
+                    any = true;
+                }
+            }
+            if (!any) break;
+        }
+        return out;
     }
 
     private static double depthFactor(int depth) {
@@ -314,6 +391,7 @@ public class SetNetBlockEntity extends BlockEntity {
     private void saveStructure(CompoundTag tag) {
         if (isHead()) {
             tag.putInt("Length", length);
+            tag.putInt("Height", height);
             tag.putString("Along", along.getSerializedName());
         } else {
             tag.putIntArray("Head", new int[] {headOffset.getX(), headOffset.getY(), headOffset.getZ()});
@@ -329,8 +407,10 @@ public class SetNetBlockEntity extends BlockEntity {
         }
         if (tag.contains("Length")) {
             int newLength = Math.max(1, tag.getInt("Length"));
-            if (container.getContainerSize() != rowsFor(newLength) * SLOTS_PER_ROW) container = newContainer(newLength);
+            int newHeight = tag.contains("Height") ? Math.max(1, tag.getInt("Height")) : 1;
+            if (container.getContainerSize() != rowsFor(newLength * newHeight) * SLOTS_PER_ROW) container = newContainer(newLength * newHeight);
             length = newLength;
+            height = newHeight;
             Direction d = Direction.byName(tag.getString("Along"));
             if (d != null && d.getAxis().isHorizontal()) along = d;
         }
@@ -364,12 +444,37 @@ public class SetNetBlockEntity extends BlockEntity {
         if (tag.contains("LastTick")) lastTick = tag.getLong("LastTick");
     }
 
-    /** The client gets only the shape of the net (head, length, direction), never the catch. */
+    /** The client gets the shape of the net (head, length, height, direction) and what to draw caught in it. */
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         saveStructure(tag);
+        if (isHead()) {
+            net.minecraft.nbt.ListTag shown = new net.minecraft.nbt.ListTag();
+            for (String e : shownList()) shown.add(net.minecraft.nbt.StringTag.valueOf(e));
+            tag.put("Shown", shown);
+        }
         return tag;
+    }
+
+    @Override
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        super.handleUpdateTag(tag, registries);
+        readShown(tag);
+    }
+
+    @Override
+    public void onDataPacket(net.minecraft.network.Connection connection, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
+        super.onDataPacket(connection, packet, registries);
+        readShown(packet.getTag());
+    }
+
+    private void readShown(CompoundTag tag) {
+        if (!tag.contains("Shown")) return;
+        net.minecraft.nbt.ListTag list = tag.getList("Shown", net.minecraft.nbt.Tag.TAG_STRING);
+        List<String> shown = new ArrayList<>(list.size());
+        for (int i = 0; i < list.size(); i++) shown.add(list.getString(i));
+        clientShown = shown;
     }
 
     @Override

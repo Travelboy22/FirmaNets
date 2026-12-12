@@ -34,9 +34,9 @@ import dev.travelboy.firmanets.catching.WaterType;
 
 /**
  * The Set Net item. A net is strung between two ends: use the item on the spot for one end, then on the spot for
- * the other end, in a straight line east-west or north-south. The net runs at the first end's height, every block
- * of it has to be water with at least {@code minWaterAbove} water above (so boats pass over it), and it is at most
- * {@code maxLength} blocks long. Using it on the first end again makes a one-block net; sneak-use in the air drops
+ * the other end, in a straight line east-west or north-south. The net runs at the first end's height and hangs as
+ * tall as the water allows there, up to {@code maxHeight} blocks, always with {@code minWaterAbove} water above it
+ * (so boats pass over it). It is at most {@code maxLength} blocks long. Using it on the first end again makes a one-block net; sneak-use in the air drops
  * the first end. The first end is kept on the item ({@code minecraft:custom_data}, key {@value #START}).
  */
 public class SetNetItem extends BlockItem {
@@ -82,28 +82,54 @@ public class SetNetItem extends BlockItem {
         return null;
     }
 
-    /** Where the net would run from start to a spot the player points at: the blocks, or null with a problem. */
-    public record Span(List<BlockPos> blocks, @Nullable Direction along, @Nullable Component problem) {}
+    /** How tall a net can hang at the bottom block pos: as many water blocks up as fit with water still above, up to max. */
+    public static int heightAt(Level level, BlockPos pos, int max) {
+        int need = FNConfig.MIN_WATER_ABOVE.get();
+        int best = 0;
+        for (int k = 1; k <= max; k++) {
+            BlockPos top = pos.above(k - 1);
+            if (!FNTags.isNetWater(level.getFluidState(top)) || !level.getBlockState(top).canBeReplaced()) break;
+            if (WaterType.depthAbove(level, top, need) >= need) best = k;
+        }
+        return best;
+    }
+
+    /**
+     * Where the net would hang from start to a spot the player points at: its blocks (bottom row first), length,
+     * height and direction, or a problem. It runs at the first end's height and hangs as tall as the water lets it
+     * everywhere along the line, up to {@code maxHeight}, always with {@code minWaterAbove} water left above it.
+     */
+    public record Span(List<BlockPos> blocks, int length, int height, @Nullable Direction along, @Nullable Component problem) {}
 
     public static Span spanFor(Level level, BlockPos start, BlockPos target) {
         int dx = target.getX() - start.getX(), dz = target.getZ() - start.getZ();
-        if (dx != 0 && dz != 0) return new Span(List.of(), null, Component.translatable("firmanets.message.not_straight"));
+        if (dx != 0 && dz != 0) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.not_straight"));
         int length = Math.max(Math.abs(dx), Math.abs(dz)) + 1;
         int max = FNConfig.MAX_LENGTH.get();
-        if (length > max) return new Span(List.of(), null, Component.translatable("firmanets.message.too_long", max));
+        if (length > max) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.too_long", max));
         Direction along = dx != 0 ? Direction.EAST : dz != 0 ? Direction.SOUTH : null;
-        // the head is the west or north end
+        // the head is the bottom block at the west or north end
         BlockPos head = dx < 0 || dz < 0 ? new BlockPos(target.getX(), start.getY(), target.getZ()) : start;
         Direction step = along == null ? Direction.EAST : along;
-        List<BlockPos> blocks = new ArrayList<>(length);
-        for (int i = 0; i < length; i++) blocks.add(head.relative(step, i));
-        for (BlockPos p : blocks) {
-            String problem = problemAt(level, p);
-            if (problem != null) {
-                return new Span(blocks, along, Component.translatable("firmanets.message.blocked_at", p.getX(), p.getY(), p.getZ()));
+        int height = FNConfig.MAX_HEIGHT.get();
+        BlockPos blocked = null;
+        for (int i = 0; i < length; i++) {
+            BlockPos p = head.relative(step, i);
+            int h = heightAt(level, p, height);
+            if (h == 0) {
+                blocked = p;
+                break;
             }
+            height = Math.min(height, h);
         }
-        return new Span(blocks, along, null);
+        List<BlockPos> blocks = new ArrayList<>(length * Math.max(1, height));
+        for (int y = 0; y < Math.max(1, height); y++) {
+            for (int i = 0; i < length; i++) blocks.add(head.relative(step, i).above(y));
+        }
+        if (blocked != null) {
+            return new Span(blocks, length, 1, along, Component.translatable("firmanets.message.blocked_at", blocked.getX(), blocked.getY(), blocked.getZ()));
+        }
+        return new Span(blocks, length, height, along, null);
     }
 
     @Override
@@ -148,12 +174,12 @@ public class SetNetItem extends BlockItem {
         int damage = stack.getDamageValue();
         for (BlockPos p : span.blocks()) {
             if (!(level.getBlockEntity(p) instanceof SetNetBlockEntity net)) continue;
-            if (p.equals(head)) net.setupHead(span.blocks().size(), along, damage);
+            if (p.equals(head)) net.setupHead(span.length(), span.height(), along, damage);
             else net.setupPart(head);
         }
         setStart(stack, level, null);
         level.playSound(null, head, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-        if (player != null) message(player, level, Component.translatable("firmanets.message.net_set", span.blocks().size()));
+        if (player != null) message(player, level, Component.translatable("firmanets.message.net_set", span.length(), span.height()));
         if (player == null || !player.getAbilities().instabuild) stack.shrink(1);
         return InteractionResult.CONSUME;
     }

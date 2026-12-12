@@ -177,20 +177,22 @@ public class NetGameTests {
         // east end first, then the west end
         click(h, player, new BlockPos(8, 1, 5));
         click(h, player, new BlockPos(3, 1, 5));
+        // the pool is 4 deep: the net hangs 3 high, leaving one block of water above it
         for (int x = 3; x <= 8; x++) {
-            check(h, h.getBlockState(new BlockPos(x, 2, 5)).is(FNBlocks.SET_NET.get()), "no net block at x=" + x);
+            for (int y = 2; y <= 4; y++) check(h, h.getBlockState(new BlockPos(x, y, 5)).is(FNBlocks.SET_NET.get()), "no net block at x=" + x + " y=" + y);
+            check(h, !h.getBlockState(new BlockPos(x, 5, 5)).is(FNBlocks.SET_NET.get()), "the net reaches the surface at x=" + x);
         }
         check(h, player.getMainHandItem().isEmpty(), "the Set Net was not used up");
         SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
-        check(h, head.isHead() && head.length() == 6, "the west end is not the head of a 6-block net");
-        check(h, head.container().getContainerSize() == 27, "a 6-block net should hold 3 rows, got " + head.container().getContainerSize());
-        SetNetBlockEntity part = h.getBlockEntity(new BlockPos(7, 2, 5));
+        check(h, head.isHead() && head.length() == 6 && head.height() == 3, "the west end is not the head of a 6 by 3 net");
+        check(h, head.container().getContainerSize() == 54, "an 18-block net should hold 6 rows, got " + head.container().getContainerSize());
+        SetNetBlockEntity part = h.getBlockEntity(new BlockPos(7, 4, 5));
         check(h, !part.isHead() && part.head() == head, "a middle block does not lead to the head");
 
         // break the middle: the whole net comes down, water comes back, one net drops
-        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(6, 2, 5)), true);
+        h.getLevel().destroyBlock(h.absolutePos(new BlockPos(6, 3, 5)), true);
         for (int x = 3; x <= 8; x++) {
-            check(h, !h.getBlockState(new BlockPos(x, 2, 5)).is(FNBlocks.SET_NET.get()), "net block left at x=" + x);
+            for (int y = 2; y <= 4; y++) check(h, !h.getBlockState(new BlockPos(x, y, 5)).is(FNBlocks.SET_NET.get()), "net block left at x=" + x + " y=" + y);
         }
         check(h, h.getBlockState(new BlockPos(3, 2, 5)).getFluidState().isSource(), "water did not come back at the end");
         int nets = 0;
@@ -198,6 +200,26 @@ public class NetGameTests {
             if (item.getItem().is(FNItems.SET_NET.get())) nets += item.getItem().getCount();
         }
         check(h, nets == 1, "expected one Set Net back, got " + nets);
+        h.succeed();
+    }
+
+    /** A live fish that swims into a set net is caught in it, and the net draws it. */
+    @GameTest(template = T)
+    public static void setNetCatchesSwimmingFish(GameTestHelper h) throws Exception {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        click(h, player, new BlockPos(3, 1, 5));
+        click(h, player, new BlockPos(7, 1, 5));
+        SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
+        EntityType<?> bluegill = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tfc:bluegill"));
+        Entity fish = h.spawn(bluegill, new Vec3(5.5, 3.2, 5.5));
+        call(head, SetNetBlockEntity.class, "catchSwimmers", new Class<?>[] {ServerLevel.class}, h.getLevel());
+        check(h, fish.isRemoved(), "a bluegill in the netting swam free");
+        int caught = 0;
+        for (int i = 0; i < head.container().getContainerSize(); i++) caught += head.container().getItem(i).getCount();
+        check(h, caught > 0, "the net took the bluegill but holds nothing");
+        check(h, head.shownList().contains("e:tfc:bluegill"), "the net does not draw the bluegill it caught: " + head.shownList());
         h.succeed();
     }
 
@@ -321,6 +343,32 @@ public class NetGameTests {
     }
 
     @SuppressWarnings("unchecked")
+    /** Two kinds of fish caught in one throw: both are in the catch and both are drawn in the net. */
+    @GameTest(template = T)
+    public static void castNetShowsMixedCatch(GameTestHelper h) {
+        pool(h, Blocks.WATER, 4, 4, 7);
+        EntityType<?> bluegill = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tfc:bluegill"));
+        EntityType<?> crappie = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tfc:crappie"));
+        h.spawn(bluegill, new Vec3(7.5, 3, 7.5));
+        h.spawn(crappie, new Vec3(8.5, 3, 7.0));
+        h.runAfterDelay(5, () -> {
+            try {
+                Player player = h.makeMockPlayer(GameType.SURVIVAL);
+                CastNetEntity net = new CastNetEntity(h.getLevel(), player);
+                Vec3 at = Vec3.atCenterOf(h.absolutePos(new BlockPos(8, 4, 7)));
+                net.setPos(at.x, at.y, at.z);
+                h.getLevel().addFreshEntity(net);
+                call(net, CastNetEntity.class, "close", new Class<?>[0]);
+                List<String> shown = net.getShown();
+                check(h, shown.contains("e:tfc:bluegill") && shown.contains("e:tfc:crappie"), "both fish should show in the net, shows " + shown);
+                net.discard();
+                h.succeed();
+            } catch (Exception e) {
+                h.fail(e.toString());
+            }
+        });
+    }
+
     private static void castNetCatches(GameTestHelper h, Block water, String fishId) throws Exception {
         pool(h, water, 4, 4, 7);
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(fishId));
