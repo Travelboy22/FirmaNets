@@ -324,6 +324,38 @@ public class NetGameTests {
         h.succeed();
     }
 
+    /**
+     * Fish don't treat a net as a wall: with a net filling the pool from bed to surface, a fish on one side still
+     * finds a path to the other (and with stone in its place it can't, so the check means something).
+     */
+    @GameTest(template = T)
+    public static void fishSwimThroughNets(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        for (int z = 2; z <= 9; z++) {
+            for (int y = 2; y <= 5; y++) {
+                h.setBlock(new BlockPos(5, y, z), FNBlocks.SET_NET.get().defaultBlockState()
+                    .setValue(SetNetBlock.FACING, Direction.EAST).setValue(SetNetBlock.FLUID, SetNetBlock.FLUID.keyFor(net.minecraft.world.level.material.Fluids.WATER)));
+            }
+        }
+        EntityType<?> bluegill = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse("tfc:bluegill"));
+        net.minecraft.world.entity.Mob fish = (net.minecraft.world.entity.Mob) h.spawn(bluegill, new Vec3(3.5, 3.5, 5.5));
+        fish.setNoAi(true);
+        BlockPos target = h.absolutePos(new BlockPos(8, 3, 5));
+        // a few ticks first: a fish's navigation only plans once it knows it is in water
+        h.runAfterDelay(5, () -> {
+            net.minecraft.world.level.pathfinder.Path path = fish.getNavigation().createPath(target, 0);
+            check(h, path != null && path.canReach(), "a fish found no way through the nets: " + path);
+            // the same wall in stone: no way through
+            for (int z = 2; z <= 9; z++) {
+                for (int y = 2; y <= 5; y++) h.setBlock(new BlockPos(5, y, z), Blocks.STONE);
+            }
+            net.minecraft.world.level.pathfinder.Path blocked = fish.getNavigation().createPath(target, 0);
+            check(h, blocked == null || !blocked.canReach(), "the stone check found a way through, so the test proves nothing");
+            fish.discard();
+            h.succeed();
+        });
+    }
+
     /** A live fish that swims into a set net is caught in it, and the net draws it. */
     @GameTest(template = T)
     public static void setNetCatchesSwimmingFish(GameTestHelper h) throws Exception {
