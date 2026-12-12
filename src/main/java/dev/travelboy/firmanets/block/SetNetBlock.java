@@ -219,7 +219,7 @@ public class SetNetBlock extends BaseEntityBlock implements IFluidLoggable {
                 net.dismantling = true;
                 net.refreshFreshness();
                 Containers.dropContents(level, pos, net.container());
-                if (!net.noItemDrop) Block.popResource(level, pos, net.toItem());
+                if (!net.noItemDrop) net.toItems().forEach(stack -> Block.popResource(level, pos, stack));
                 for (BlockPos p : net.parts()) {
                     if (p.equals(pos)) continue;
                     BlockState there = level.getBlockState(p);

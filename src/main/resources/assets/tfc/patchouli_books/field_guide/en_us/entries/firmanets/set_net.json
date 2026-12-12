@@ -19,7 +19,7 @@
     {
       "type": "patchouli:text",
       "title": "Stringing a Net",
-      "text": "$(item)Use$() the net on the spot for one end, then on the spot for the other, in a straight line east-west or north-south, up to 16 blocks apart.$(br2)It hangs from the first end's height as tall as the water allows, up to 3 blocks, with a block of water left above it. Use the same spot twice for a short net; $(item)sneak-use$() in the air to start over."
+      "text": "$(item)Use$() a net on the spot for one end, then on the spot for the other, in a straight line, up to 16 blocks apart. Each block of net takes one $(thing)Set Net$() from your inventory: a 3 by 3 net needs 9.$(br2)It hangs as tall as the water and your nets allow, up to 3 blocks, with a block of water above it."
     },
     {
       "type": "patchouli:text",
@@ -29,7 +29,7 @@
     {
       "type": "patchouli:text",
       "title": "Depth and Crowding",
-      "text": "A net catches best with three or more blocks of water above it, and half as fast with only one. Cod are only found in deep water.$(br2)A longer net catches more, though not in full proportion. Other nets close by share the same fish, so spread them out."
+      "text": "Each block of net catches about two fish a day with three or more blocks of water above it, and half that with only one. Cod are only found in deep water.$(br2)Other nets close by share the same fish, so spread them out. Nights you sleep through still count."
     },
     {
       "type": "patchouli:text",
@@ -39,7 +39,7 @@
     {
       "type": "patchouli:text",
       "title": "Wear and Mending",
-      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it, or put a net and jute fiber together in a crafting grid. Breaking any part takes the whole net down and gives it back, wear and all."
+      "text": "Every fish caught wears the net a little. A worn-out net is $(thing)torn$() and catches nothing, but is not lost.$(br2)$(item)Use$() jute fiber on a placed net to mend it. Breaking any part takes the whole net down and gives back all its Set Nets, wear and all."
     }
   ],
   "extra_recipe_mappings": {

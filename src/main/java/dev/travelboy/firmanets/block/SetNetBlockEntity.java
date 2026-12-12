@@ -167,7 +167,7 @@ public class SetNetBlockEntity extends BlockEntity {
         return a.add(ab.scale(t)).distanceToSqr(p);
     }
 
-    /** Head: makes this block the head of a net of the given length, carrying the item's wear. */
+    /** Head: makes this block the head of a net of the given size, carrying the wear of the Set Nets it was made from. */
     public void setupHead(int length, int height, Direction along, int damage) {
         this.headOffset = BlockPos.ZERO;
         this.length = Math.max(1, length);
@@ -201,8 +201,13 @@ public class SetNetBlockEntity extends BlockEntity {
         return FNItems.SET_NET.get().getDefaultInstance().getMaxDamage();
     }
 
+    /** Wear a net can take before it tears: one Set Net's worth for each of its blocks. */
+    public int maxWear() {
+        return maxDamage() * blocks();
+    }
+
     public boolean isTorn() {
-        return damage >= maxDamage();
+        return damage >= maxWear();
     }
 
     public void mend() {
@@ -210,11 +215,17 @@ public class SetNetBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    /** The Set Net item this net turns back into, with its wear. */
-    public ItemStack toItem() {
-        ItemStack stack = new ItemStack(FNItems.SET_NET.get());
-        if (damage > 0) stack.setDamageValue(Math.min(damage, stack.getMaxDamage()));
-        return stack;
+    /** The Set Nets this net turns back into, one per block, its wear shared out among them. */
+    public List<ItemStack> toItems() {
+        int n = blocks();
+        List<ItemStack> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            ItemStack stack = new ItemStack(FNItems.SET_NET.get());
+            int share = damage / n + (i < damage % n ? 1 : 0);
+            if (share > 0) stack.setDamageValue(Math.min(share, stack.getMaxDamage()));
+            out.add(stack);
+        }
+        return out;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, SetNetBlockEntity net) {
@@ -258,7 +269,7 @@ public class SetNetBlockEntity extends BlockEntity {
         if (fishing.isEmpty()) return;
         progress += elapsed * rate / FNConfig.TICKS_PER_CATCH.get() * (0.5 + level.random.nextDouble());
 
-        int max = maxDamage();
+        int max = maxWear();
         while (progress >= 1 && damage < max && !isFull()) {
             progress -= 1;
             int k = level.random.nextInt(fishing.size());

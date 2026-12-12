@@ -1,3 +1,13 @@
+# Firma Nets 1.4.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Set Net catch rate:** each block of a set net now catches about two fish per in-game day in ideal water (`ticksPerCatch` 12000, per block). It is fewer in shallower water, out of season or with other nets close by. Every block of a net catches in full (`sameNetCrowding` now defaults to 0). Time slept through counts, as TFC's calendar moves on.
+- **Set Net cost:** stringing a net uses one Set Net from your inventory per block: a 3 by 3 net needs 9. A net only hangs as tall as your Set Nets cover, and if you have fewer than the net is long, it is refused ("Needs 4 Set Nets, you have 2"). Creative uses none.
+- **Set Net wear:** a net tears after 64 catches for each of its blocks. Taking it down gives back all its Set Nets, its wear shared out among them.
+
+## Fixed
+- The dev run folders had a leftover test config (`ticksPerCatch = 200`) that made nets catch ten times faster than the old default. Players with their own config file keep their values: delete `firmanets-server.toml` (or set `ticksPerCatch = 12000`, `sameNetCrowding = 0.0`) to get the new rates.
+
 # Firma Nets 1.3.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

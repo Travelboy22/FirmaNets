@@ -39,8 +39,8 @@ public final class FNConfig {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
         b.comment("Set Net: the placed net that catches fish over time").push("set_net");
-        TICKS_PER_CATCH = b.comment("Average game ticks per fish in ideal water (full depth, no other nets nearby, in season). 24000 ticks is one day. Default 2000 (about one fish per two in-game hours). Range 100 to 1000000.")
-            .defineInRange("ticksPerCatch", 2000, 100, 1_000_000);
+        TICKS_PER_CATCH = b.comment("Average game ticks per fish for each block of set net in ideal water (full depth, no other nets nearby, in season). 24000 ticks is one day, so the default 12000 is two fish a day per block. Time slept through counts, as TFC's calendar moves on. Range 100 to 1000000.")
+            .defineInRange("ticksPerCatch", 12000, 100, 1_000_000);
         CHECK_INTERVAL = b.comment("How often a net works out its catch, in ticks. Catches are the same at any interval; lower only makes them show up sooner. Default 200. Range 20 to 6000.")
             .defineInRange("checkInterval", 200, 20, 6000);
         CATCH_UP_CAP = b.comment("Longest stretch of time, in ticks, a net catches up on when its chunk loads again after you were away. Default 72000 (three days). 0 turns catch-up off. Range 0 to 10000000.")
@@ -53,8 +53,8 @@ public final class FNConfig {
             .defineInRange("shallowMultiplier", 0.5, 0.0, 1.0);
         SHARE_RADIUS = b.comment("Net blocks within this many blocks share the fish: a block with n blocks of other nets nearby catches 1/(n+1) as fast. Default 4. 0 turns sharing off. Range 0 to 16.")
             .defineInRange("shareRadius", 4, 0, 16);
-        SAME_NET_CROWDING = b.comment("How much the blocks of one long net crowd each other, compared with blocks of another net (1.0). Lower makes long nets catch more. Default 0.25. Range 0.0 to 1.0.")
-            .defineInRange("sameNetCrowding", 0.25, 0.0, 1.0);
+        SAME_NET_CROWDING = b.comment("How much the blocks of one long net crowd each other, compared with blocks of another net (1.0). Above 0, a bigger net catches less than its size. Default 0 (every block of a net catches in full). Range 0.0 to 1.0.")
+            .defineInRange("sameNetCrowding", 0.0, 0.0, 1.0);
         MAX_LENGTH = b.comment("Longest set net, in blocks, from one end to the other. Default 16. Range 1 to 64.")
             .defineInRange("maxLength", 16, 1, 64);
         MAX_HEIGHT = b.comment("Tallest set net, in blocks. A net hangs as tall as the water allows, up to this, with minWaterAbove water left above it. Default 3. Range 1 to 8.")

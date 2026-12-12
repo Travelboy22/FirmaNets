@@ -83,7 +83,7 @@ sign(2, -9, ["Boat lane", "Row south: boats", "pass over the", "net below"])
 sign(18, -9, ["River net", "Lake fish and", "crayfish. It", "bellies downstream"])
 sign(30, -1, ["Salt water net", "Lobster and", "pufferfish in", "this climate"])
 sign(13, 4, ["Cast Net", "Hold use: aim", "with the arc,", "let go to throw"], rot=12)
-sign(13, 9, ["Set Net", "Use on one end,", "then the other,", "in a line"], rot=12)
+sign(13, 9, ["Set Net", "Use on one end,", "then the other.", "1 per block"], rot=12)
 sign(13, 14, ["Taking the catch", "Use: see it all", "Sneak use: haul", "Jute fiber mends"], rot=12)
 
 # Rowboat at the north end of the lane, pointing south.
@@ -91,7 +91,6 @@ c(f"function firmanets_showcase:boat")
 
 # Spawn corner: chest, field guide on a lectern, workbench.
 items = [
-    ("firmanets:set_net", 8, ""),
     ("firmanets:cast_net", 2, ""),
     ("firmanets:set_net", 1, ',components:{"minecraft:damage":60}'),
     ("tfc:jute_fiber", 32, ""),
@@ -101,17 +100,21 @@ items = [
 ]
 parts = [f'{{Slot:{i}b,id:"{id_}",count:{n}{extra}}}' for i, (id_, n, extra) in enumerate(items)]
 c(f"setblock {P(12, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(parts)}]}}")
+# Set Nets don't stack and a net takes one per block: a chest of 27, enough for a 9 by 3 net
+nets = [f'{{Slot:{i}b,id:"firmanets:set_net",count:1}}' for i in range(27)]
+c(f"setblock {P(16, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(nets)}]}}")
+sign(17, -14, ["27 Set Nets", "One per block", "of net: 9 long", "by 3 high"], rot=0)
 guide = '{id:"patchouli:guide_book",count:1,components:{"patchouli:book":"tfc:field_guide"}}'
 c(f"setblock {P(14, 0, -14)} minecraft:lectern[facing=south,has_book=true]{{Book:{guide}}}")
 c(f"setblock {P(10, 0, -14)} tfc:wood/workbench/oak")
-sign(13, -14, ["Firma Nets", "Nets and mending", "in the chest.", "Field guide: Nets"], rot=0)
+sign(13, -14, ["Firma Nets", "Nets and mending", "in the chests.", "Field guide: Nets"], rot=0)
 
 c("gamerule doMobSpawning false")
 c("gamerule doWeatherCycle false")
 c("weather clear")
 c(f"setworldspawn {P(12, 0, -12)}")
 c(f"tp @a {P(12, 0, -12)} 0 20")
-c('tellraw @a {"text":"Firma Nets showcase built. Set nets fill over a few in-game hours."}')
+c('tellraw @a {"text":"Firma Nets showcase built. Each block of set net catches about two fish a day."}')
 
 boat = [
     "# Firma Civ rowboat for the boat lane. Kept apart so build still works without Firma Civ.",

@@ -101,17 +101,54 @@ public class SetNetItem extends BlockItem {
      */
     public record Span(List<BlockPos> blocks, int length, int height, @Nullable Direction along, @Nullable Component problem) {}
 
+    /** Set Nets the player can use: every one in their inventory, or no limit in creative. */
+    public static int netsAvailable(@Nullable Player player) {
+        if (player == null || player.getAbilities().instabuild) return Integer.MAX_VALUE;
+        int count = 0;
+        for (ItemStack s : player.getInventory().items) if (s.getItem() instanceof SetNetItem) count += s.getCount();
+        for (ItemStack s : player.getInventory().offhand) if (s.getItem() instanceof SetNetItem) count += s.getCount();
+        return count;
+    }
+
+    /**
+     * Takes count Set Nets from the player (the one in hand first) and returns their summed wear. In creative
+     * nothing is taken and the hand's wear is used.
+     */
+    private static int takeNets(Player player, ItemStack hand, int count) {
+        if (player.getAbilities().instabuild) return hand.getDamageValue();
+        int wear = 0;
+        List<ItemStack> sources = new ArrayList<>();
+        sources.add(hand);
+        for (ItemStack s : player.getInventory().items) if (s != hand) sources.add(s);
+        for (ItemStack s : player.getInventory().offhand) if (s != hand) sources.add(s);
+        for (ItemStack s : sources) {
+            while (count > 0 && !s.isEmpty() && s.getItem() instanceof SetNetItem) {
+                wear += s.getDamageValue();
+                s.shrink(1);
+                count--;
+            }
+            if (count == 0) break;
+        }
+        return wear;
+    }
+
     public static Span spanFor(Level level, BlockPos start, BlockPos target) {
+        return spanFor(level, start, target, Integer.MAX_VALUE);
+    }
+
+    /** As {@link #spanFor(Level, BlockPos, BlockPos)}, no taller than the player's Set Nets cover: one per block. */
+    public static Span spanFor(Level level, BlockPos start, BlockPos target, int nets) {
         int dx = target.getX() - start.getX(), dz = target.getZ() - start.getZ();
         if (dx != 0 && dz != 0) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.not_straight"));
         int length = Math.max(Math.abs(dx), Math.abs(dz)) + 1;
         int max = FNConfig.MAX_LENGTH.get();
         if (length > max) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.too_long", max));
+        if (nets < length) return new Span(List.of(), 0, 0, null, Component.translatable("firmanets.message.need_nets", length, nets));
         Direction along = dx != 0 ? Direction.EAST : dz != 0 ? Direction.SOUTH : null;
         // the head is the bottom block at the west or north end
         BlockPos head = dx < 0 || dz < 0 ? new BlockPos(target.getX(), start.getY(), target.getZ()) : start;
         Direction step = along == null ? Direction.EAST : along;
-        int height = FNConfig.MAX_HEIGHT.get();
+        int height = Math.min(FNConfig.MAX_HEIGHT.get(), nets / length);
         BlockPos blocked = null;
         for (int i = 0; i < length; i++) {
             BlockPos p = head.relative(step, i);
@@ -154,7 +191,7 @@ public class SetNetItem extends BlockItem {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        Span span = spanFor(level, start, target);
+        Span span = spanFor(level, start, target, netsAvailable(player));
         if (span.problem() != null) {
             message(player, level, span.problem());
             return InteractionResult.FAIL;
@@ -171,7 +208,7 @@ public class SetNetItem extends BlockItem {
                 .setValue(SetNetBlock.FLUID, SetNetBlock.FLUID.keyFor(SetNetBlock.waterFor(level.getFluidState(p))));
             level.setBlock(p, state, Block.UPDATE_ALL);
         }
-        int damage = stack.getDamageValue();
+        int damage = player == null ? stack.getDamageValue() : takeNets(player, stack, span.blocks().size());
         for (BlockPos p : span.blocks()) {
             if (!(level.getBlockEntity(p) instanceof SetNetBlockEntity net)) continue;
             if (p.equals(head)) net.setupHead(span.length(), span.height(), along, damage);
@@ -180,7 +217,7 @@ public class SetNetItem extends BlockItem {
         setStart(stack, level, null);
         level.playSound(null, head, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
         if (player != null) message(player, level, Component.translatable("firmanets.message.net_set", span.length(), span.height()));
-        if (player == null || !player.getAbilities().instabuild) stack.shrink(1);
+        if (player == null) stack.shrink(1);
         return InteractionResult.CONSUME;
     }
 

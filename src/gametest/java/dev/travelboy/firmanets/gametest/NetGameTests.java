@@ -149,6 +149,17 @@ public class NetGameTests {
         click(h, player, onTopOf);
     }
 
+    /** Puts count more Set Nets in the player's inventory. */
+    private static void giveNets(Player player, int count) {
+        for (int i = 0; i < count; i++) player.getInventory().add(new ItemStack(FNItems.SET_NET.get()));
+    }
+
+    private static int netsIn(Player player) {
+        int n = 0;
+        for (ItemStack s : player.getInventory().items) if (s.is(FNItems.SET_NET.get())) n += s.getCount();
+        return n;
+    }
+
     /** Uses the held Set Net on the top face of a block. */
     private static void click(GameTestHelper h, Player player, BlockPos onTopOf) {
         BlockPos abs = h.absolutePos(onTopOf);
@@ -174,6 +185,8 @@ public class NetGameTests {
         check(h, SetNetItem.startOf(player.getMainHandItem(), h.getLevel()) != null, "the first end was lost after a refused second end");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
 
+        // with only 6 nets a 6-long net can only be 1 high: here it gets 18 for the full 3
+        giveNets(player, 17);
         // east end first, then the west end
         click(h, player, new BlockPos(8, 1, 5));
         click(h, player, new BlockPos(3, 1, 5));
@@ -182,7 +195,7 @@ public class NetGameTests {
             for (int y = 2; y <= 4; y++) check(h, h.getBlockState(new BlockPos(x, y, 5)).is(FNBlocks.SET_NET.get()), "no net block at x=" + x + " y=" + y);
             check(h, !h.getBlockState(new BlockPos(x, 5, 5)).is(FNBlocks.SET_NET.get()), "the net reaches the surface at x=" + x);
         }
-        check(h, player.getMainHandItem().isEmpty(), "the Set Net was not used up");
+        check(h, netsIn(player) == 0, "an 18-block net should use 18 Set Nets, " + netsIn(player) + " left");
         SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
         check(h, head.isHead() && head.length() == 6 && head.height() == 3, "the west end is not the head of a 6 by 3 net");
         check(h, head.container().getContainerSize() == 54, "an 18-block net should hold 6 rows, got " + head.container().getContainerSize());
@@ -199,7 +212,7 @@ public class NetGameTests {
         for (ItemEntity item : h.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(new BlockPos(0, 0, 0))).inflate(16))) {
             if (item.getItem().is(FNItems.SET_NET.get())) nets += item.getItem().getCount();
         }
-        check(h, nets == 1, "expected one Set Net back, got " + nets);
+        check(h, nets == 18, "expected 18 Set Nets back, got " + nets);
         h.succeed();
     }
 
@@ -209,6 +222,7 @@ public class NetGameTests {
         pool(h, Blocks.WATER, 2, 2, 8);
         Player player = h.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        giveNets(player, 9);
         click(h, player, new BlockPos(3, 1, 5));
         click(h, player, new BlockPos(7, 1, 5));
         SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
@@ -250,12 +264,13 @@ public class NetGameTests {
 
         Field last = SetNetBlockEntity.class.getDeclaredField("lastTick");
         last.setAccessible(true);
-        last.setLong(net, Calendars.SERVER.getTicks() - 40 * FNConfig.TICKS_PER_CATCH.get());
+        last.setLong(net, Calendars.SERVER.getTicks() - FNConfig.CATCH_UP_CAP.get());
         call(net, SetNetBlockEntity.class, "check", new Class<?>[] {ServerLevel.class}, h.getLevel());
 
         int fish = 0;
         for (int i = 0; i < net.container().getContainerSize(); i++) fish += net.container().getItem(i).getCount();
-        check(h, fish >= 5, "expected a catch-up haul of 5 or more after 40 catch periods, got " + fish);
+        // one block for three days at two a day: about 6, at least 3 with the 0.5 to 1.5 spread
+        check(h, fish >= 3 && fish <= 12, "expected about 6 fish from one block over three days, got " + fish);
         check(h, net.getDamage() > 0, "net did not wear while catching");
         h.succeed();
     }

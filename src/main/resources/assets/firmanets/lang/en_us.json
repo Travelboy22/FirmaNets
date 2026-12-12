@@ -5,7 +5,7 @@
   "item.firmanets.cast_net": "Cast Net",
   "entity.firmanets.cast_net": "Cast Net",
   "container.firmanets.set_net": "Set Net",
-  "item.firmanets.set_net.tooltip": "Use on one end under water, then on the other end in a straight line. Catches fish over time.",
+  "item.firmanets.set_net.tooltip": "Use on one end under water, then the other end in a line. One Set Net per block of net.",
   "item.firmanets.cast_net.tooltip": "Hold to wind up (the arc shows where it lands), release to throw. Use again to haul it in.",
   "firmanets.tooltip.torn": "Torn: mend it with jute fiber",
   "firmanets.message.needs_water": "A set net has to go in water",
@@ -23,5 +23,6 @@
   "firmanets.message.not_straight": "Ends must line up east-west or north-south",
   "firmanets.message.too_long": "Too long: %s blocks at most",
   "firmanets.message.blocked_at": "No room for the net at %s, %s, %s",
-  "firmanets.message.net_set": "Set net strung: %s long, %s high"
+  "firmanets.message.net_set": "Set net strung: %s long, %s high",
+  "firmanets.message.need_nets": "Needs %s Set Nets, you have %s"
 }

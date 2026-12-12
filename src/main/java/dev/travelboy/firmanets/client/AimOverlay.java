@@ -235,7 +235,7 @@ public final class AimOverlay {
             target = mc.level.getBlockState(at).canBeReplaced() ? at : at.relative(hit.getDirection());
         }
         if (target != null) {
-            SetNetItem.Span span = SetNetItem.spanFor(mc.level, start, target);
+            SetNetItem.Span span = SetNetItem.spanFor(mc.level, start, target, SetNetItem.netsAvailable(mc.player));
             boolean ok = span.problem() == null;
             for (BlockPos b : span.blocks()) {
                 boolean good = ok || SetNetItem.heightAt(mc.level, new BlockPos(b.getX(), start.getY(), b.getZ()), 1) > 0;
