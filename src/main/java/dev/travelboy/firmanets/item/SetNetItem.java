@@ -238,6 +238,19 @@ public class SetNetItem extends BlockItem {
         return player != null && player.getDirection().getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
     }
 
+    /** Drops the first end picked with the Set Net in either hand, telling the player. Returns whether there was one. */
+    public static boolean clearStart(Player player) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack stack = player.getItemInHand(hand);
+            if (stack.getItem() instanceof SetNetItem && startOf(stack, player.level()) != null) {
+                setStart(stack, player.level(), null);
+                message(player, player.level(), Component.translatable("firmanets.message.start_cleared"));
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Sneak-use in the air forgets the first end. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {

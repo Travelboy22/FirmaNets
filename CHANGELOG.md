@@ -1,3 +1,8 @@
+# Firma Nets 1.8.1 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Punch to cancel:** with a first end picked, punching (attack, at a block or in the air) drops it instead of hitting or breaking anything. Sneak-use in the air still works too.
+
 # Firma Nets 1.8.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

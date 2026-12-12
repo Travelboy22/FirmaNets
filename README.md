@@ -28,7 +28,7 @@ R R R
 
 **Stringing it**
 - Use the net on the spot for one end, then on the spot for the other. The ends must be in a straight line, east-west or north-south, up to 16 blocks apart (config). A piece is one layer high when both ends are at the same height; pick the second end higher, on the side of a bank or wall, and it reaches up to it, at most 3 blocks (config). It always needs a block of water above it.
-- While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net, facing you; sneak-use in the air to start over.
+- While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net, facing you; punch (or sneak-use in the air) to start over.
 - Each block of net uses one Set Net from your inventory: a 3 by 3 net needs 9. It hangs only as tall as your nets cover.
 - Nets never pass through one another.
 - Every block of it must be in water with at least one block of water above, so it is always below the surface.
