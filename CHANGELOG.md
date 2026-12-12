@@ -1,3 +1,8 @@
+# Firma Nets 1.1.1 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- Shorter action-bar messages for stringing nets and for torn nets, all under 45 characters. The field guide keeps the full explanation.
+
 # Firma Nets 1.1.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

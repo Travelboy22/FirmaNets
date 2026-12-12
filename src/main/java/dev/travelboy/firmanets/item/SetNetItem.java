@@ -100,8 +100,7 @@ public class SetNetItem extends BlockItem {
         for (BlockPos p : blocks) {
             String problem = problemAt(level, p);
             if (problem != null) {
-                return new Span(blocks, along, Component.translatable("firmanets.message.blocked_at", p.getX(), p.getY(), p.getZ(),
-                    Component.translatable(problem)));
+                return new Span(blocks, along, Component.translatable("firmanets.message.blocked_at", p.getX(), p.getY(), p.getZ()));
             }
         }
         return new Span(blocks, along, null);
@@ -123,7 +122,7 @@ public class SetNetItem extends BlockItem {
             }
             if (!level.isClientSide) {
                 setStart(stack, level, target);
-                message(player, level, Component.translatable("firmanets.message.start_set", FNConfig.MAX_LENGTH.get()));
+                message(player, level, Component.translatable("firmanets.message.start_set"));
                 level.playSound(null, target, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 0.6f, 1.4f);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
