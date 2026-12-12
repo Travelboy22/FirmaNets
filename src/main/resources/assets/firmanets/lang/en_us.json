@@ -24,5 +24,6 @@
   "firmanets.message.too_long": "Too long: %s blocks at most",
   "firmanets.message.blocked_at": "No room for the net at %s, %s, %s",
   "firmanets.message.net_set": "Set net strung: %s long, %s high",
-  "firmanets.message.need_nets": "Needs %s Set Nets, you have %s"
+  "firmanets.message.need_nets": "Needs %s Set Nets, you have %s",
+  "firmanets.message.net_joined": "Joined: one net, %s long, %s high"
 }

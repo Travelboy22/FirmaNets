@@ -20,7 +20,7 @@ public final class FNItems {
     public static final int CAST_NET_DURABILITY = 48;
 
     public static final DeferredItem<SetNetItem> SET_NET = ITEMS.register("set_net",
-        () -> new SetNetItem(FNBlocks.SET_NET.get(), new Item.Properties().stacksTo(16)));
+        () -> new SetNetItem(FNBlocks.SET_NET.get(), new Item.Properties().stacksTo(32)));
     public static final DeferredItem<CastNetItem> CAST_NET = ITEMS.register("cast_net",
         () -> new CastNetItem(new Item.Properties().durability(CAST_NET_DURABILITY)));
 

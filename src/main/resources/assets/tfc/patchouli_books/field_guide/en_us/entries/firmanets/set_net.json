@@ -19,7 +19,7 @@
     {
       "type": "patchouli:text",
       "title": "Stringing a Net",
-      "text": "$(item)Use$() a net on the spot for one end, then on the spot for the other, in a straight line, up to 16 blocks apart. Each block of net takes one $(thing)Set Net$() from your inventory: a 3 by 3 net needs 9.$(br2)It hangs as tall as the water and your nets allow, up to 3 blocks, with a block of water above it."
+      "text": "$(item)Use$() a net on the spot for one end, then on the spot for the other, in a straight line, up to 16 blocks apart. Each block of net takes one $(thing)Set Net$() from your inventory: a 3 by 3 net needs 9.$(br2)It hangs as tall as the water and your nets allow, up to 3 blocks, with a block of water above it. A net strung end to end with another joins it."
     },
     {
       "type": "patchouli:text",
@@ -28,8 +28,8 @@
     },
     {
       "type": "patchouli:text",
-      "title": "Depth and Crowding",
-      "text": "Each block of net catches about two fish a day with three or more blocks of water above it, and half that with only one. Cod are only found in deep water.$(br2)Other nets close by share the same fish, so spread them out. Nights you sleep through still count."
+      "title": "How Fast",
+      "text": "Each block of net catches about two fish a day in a lake or river, and one a day in salt water. Fish that swim into it are caught too. Nights you sleep through still count.$(br2)Other nets close by share the same fish, so spread them out, or join them end to end into one."
     },
     {
       "type": "patchouli:text",

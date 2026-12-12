@@ -216,7 +216,13 @@ public class SetNetItem extends BlockItem {
         }
         setStart(stack, level, null);
         level.playSound(null, head, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-        if (player != null) message(player, level, Component.translatable("firmanets.message.net_set", span.length(), span.height()));
+        // a net strung end to end with another joins it
+        SetNetBlockEntity joined = level.getBlockEntity(head) instanceof SetNetBlockEntity net ? net.joinNeighbours() : null;
+        if (player != null) {
+            message(player, level, joined != null && joined.length() > span.length()
+                ? Component.translatable("firmanets.message.net_joined", joined.length(), joined.height())
+                : Component.translatable("firmanets.message.net_set", span.length(), span.height()));
+        }
         if (player == null) stack.shrink(1);
         return InteractionResult.CONSUME;
     }

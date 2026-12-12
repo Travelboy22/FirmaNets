@@ -1,3 +1,10 @@
+# Firma Nets 1.6.0 (Minecraft 1.21.1, NeoForge)
+
+## Changed
+- **Nets join:** a set net strung end to end with another one (the same direction, the same bottom height and the same height, touching at an end) joins it into one net, up to `maxLength` long together. The joined net has one catch holding both catches, and their wear added up.
+- **Catch rate by water:** each block of set net catches about two fish a day in lakes and rivers and one a day in salt water (`saltWaterMultiplier`, default 0.5), always fish that live in that water. Depth no longer slows a net (`shallowMultiplier` now defaults to 1.0); it still decides which fish come, such as cod only in deep water. Live fish that swim into a net are caught on top of this.
+- Set Nets stack to 32 (was 16), through a TFC item size (large, light) in `data/firmanets/tfc/item_size/set_net.json`. TFC sets stack sizes by weight, so the item's own stack size alone was not enough.
+
 # Firma Nets 1.5.0 (Minecraft 1.21.1, NeoForge)
 
 ## Changed

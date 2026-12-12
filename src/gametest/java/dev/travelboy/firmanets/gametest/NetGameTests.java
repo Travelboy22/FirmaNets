@@ -202,7 +202,7 @@ public class NetGameTests {
         SetNetBlockEntity part = h.getBlockEntity(new BlockPos(7, 4, 5));
         check(h, !part.isHead() && part.head() == head, "a middle block does not lead to the head");
 
-        check(h, new ItemStack(FNItems.SET_NET.get()).getMaxStackSize() == 16, "Set Nets should stack to 16");
+        check(h, new ItemStack(FNItems.SET_NET.get()).getMaxStackSize() == 32, "Set Nets should stack to 32");
         // one block's worth of wear and a bit (70 catches): one Set Net is used up
         try {
             Field wear = SetNetBlockEntity.class.getDeclaredField("damage");
@@ -222,6 +222,32 @@ public class NetGameTests {
             if (item.getItem().is(FNItems.SET_NET.get())) nets += item.getItem().getCount();
         }
         check(h, nets == 17, "expected 17 Set Nets back (18 less one worn out), got " + nets);
+        h.succeed();
+    }
+
+    /** A net strung end to end with another joins it: one net, one catch, both catches kept. */
+    @GameTest(template = T)
+    public static void setNetsJoinEndToEnd(GameTestHelper h) {
+        pool(h, Blocks.WATER, 2, 2, 8);
+        Player player = h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FNItems.SET_NET.get()));
+        giveNets(player, 30);
+        // the east half first
+        click(h, player, new BlockPos(6, 1, 5));
+        click(h, player, new BlockPos(8, 1, 5));
+        SetNetBlockEntity east = h.getBlockEntity(new BlockPos(6, 2, 5));
+        check(h, east.isHead() && east.length() == 3, "the first net should be 3 long");
+        east.container().addItem(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("tfc:food/bluegill")), 2));
+        // then the west half, ending right where the first one starts
+        click(h, player, new BlockPos(3, 1, 5));
+        click(h, player, new BlockPos(5, 1, 5));
+        SetNetBlockEntity head = h.getBlockEntity(new BlockPos(3, 2, 5));
+        check(h, head.isHead() && head.length() == 6 && head.height() == 3, "the two nets did not join into one 6 by 3 net");
+        SetNetBlockEntity old = h.getBlockEntity(new BlockPos(6, 2, 5));
+        check(h, !old.isHead() && old.head() == head, "the first net's head does not lead to the joined net");
+        int fish = 0;
+        for (int i = 0; i < head.container().getContainerSize(); i++) fish += head.container().getItem(i).getCount();
+        check(h, fish == 2, "the first net's catch was lost in the join, " + fish + " left");
         h.succeed();
     }
 

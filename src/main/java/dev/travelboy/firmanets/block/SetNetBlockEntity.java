@@ -180,6 +180,64 @@ public class SetNetBlockEntity extends BlockEntity {
         sync();
     }
 
+    /**
+     * Joins the nets that line up end to end with this one (head only): the same direction, the same bottom height and
+     * the same height, touching at an end, and no longer than {@code maxLength} together. They become one net headed by
+     * the west or north one, with one catch, their wear and progress added up. Returns the head of the joined net.
+     */
+    public SetNetBlockEntity joinNeighbours() {
+        SetNetBlockEntity head = this;
+        // a net ending just before this one
+        SetNetBlockEntity before = headAt(worldPosition.relative(along.getOpposite()));
+        if (before != null && before.canJoin(this)) {
+            before.absorb(this);
+            head = before;
+        }
+        // a net starting just after the (possibly joined) net
+        SetNetBlockEntity after = head.headAt(head.worldPosition.relative(head.along, head.length));
+        if (after != null && head.canJoin(after)) head.absorb(after);
+        return head;
+    }
+
+    @Nullable
+    private SetNetBlockEntity headAt(BlockPos pos) {
+        return level != null && level.getBlockEntity(pos) instanceof SetNetBlockEntity part ? part.head() : null;
+    }
+
+    /** Whether next starts right where this net ends and matches it. */
+    private boolean canJoin(SetNetBlockEntity next) {
+        return next != this && next.isHead() && isHead()
+            && next.along == along && next.height == height
+            && next.worldPosition.equals(worldPosition.relative(along, length))
+            && length + next.length <= FNConfig.MAX_LENGTH.get();
+    }
+
+    /** Takes in the net that starts right where this one ends. */
+    private void absorb(SetNetBlockEntity next) {
+        List<ItemStack> items = new ArrayList<>();
+        for (SimpleContainer c : List.of(container, next.container)) {
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.removeItemNoUpdate(i);
+                if (!s.isEmpty()) items.add(s);
+            }
+        }
+        List<BlockPos> theirs = next.parts();
+        damage += next.damage;
+        progress = Math.max(progress, next.progress);
+        if (next.lastTick >= 0 && (lastTick < 0 || next.lastTick < lastTick)) lastTick = next.lastTick;
+        length += next.length;
+        container = newContainer(blocks());
+        for (ItemStack s : items) {
+            ItemStack left = container.addItem(s);
+            if (!left.isEmpty() && level != null) net.minecraft.world.level.block.Block.popResource(level, worldPosition, left);
+        }
+        for (BlockPos p : theirs) {
+            if (level.getBlockEntity(p) instanceof SetNetBlockEntity part) part.setupPart(worldPosition);
+        }
+        shownDirty = true;
+        sync();
+    }
+
     /** Another block of a net: points it at its head. */
     public void setupPart(BlockPos head) {
         this.headOffset = head.subtract(worldPosition);
@@ -270,6 +328,7 @@ public class SetNetBlockEntity extends BlockEntity {
             rate += depthFactor(depth) * crowdingFactor(level, p);
         }
         if (fishing.isEmpty()) return;
+        if (water == WaterType.SALT) rate *= FNConfig.SALT_WATER_MULTIPLIER.get();
         progress += elapsed * rate / FNConfig.TICKS_PER_CATCH.get() * (0.5 + level.random.nextDouble());
 
         int max = maxWear();

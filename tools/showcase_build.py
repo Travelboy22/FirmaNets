@@ -100,7 +100,7 @@ items = [
 parts = [f'{{Slot:{i}b,id:"{id_}",count:{n}{extra}}}' for i, (id_, n, extra) in enumerate(items)]
 c(f"setblock {P(12, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(parts)}]}}")
 # a net takes one Set Net per block: 32 of them, enough for a 9 by 3 net and some over
-nets = [f'{{Slot:{i}b,id:"firmanets:set_net",count:16}}' for i in range(2)]
+nets = [f'{{Slot:{i}b,id:"firmanets:set_net",count:32}}' for i in range(1)]
 c(f"setblock {P(16, 0, -14)} minecraft:chest[facing=south]{{Items:[{','.join(nets)}]}}")
 sign(17, -14, ["32 Set Nets", "One per block", "of net: 9 by 3", "takes 27"], rot=0)
 guide = '{id:"patchouli:guide_book",count:1,components:{"patchouli:book":"tfc:field_guide"}}'

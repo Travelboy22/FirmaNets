@@ -31,7 +31,8 @@ R R R
 - While the first end is picked, a white outline shows where the net will go, red where it can't. Use the same spot twice for a one-block net, facing you; sneak-use in the air to start over.
 - Each block of net uses one Set Net from your inventory: a 3 by 3 net needs 9. It hangs only as tall as your nets cover.
 - Every block of it must be in water with at least one block of water above, so it is always below the surface.
-- It is one net: breaking any block takes all of it down and gives back its catch and its Set Nets, less one for every 64 catches of wear. Set Nets stack to 16.
+- A net strung end to end with another (same direction, bottom height and height) joins it into one, up to 16 long.
+- It is one net: breaking any block takes all of it down and gives back its catch and its Set Nets, less one for every 64 catches of wear. Set Nets stack to 32.
 - It has no collision and keeps the water it was placed in, fresh or salt. Boats, swimmers and fish move through it as if it were plain water.
 
 **What it catches**
@@ -43,7 +44,7 @@ R R R
 - Freshwater fish run from May to October, by hemisphere. Outside those months they are caught at a quarter of the normal rate (config). A lake where every fish is out of season catches a quarter as fast.
 
 **How fast it catches**
-- Each block of net catches about two fish per in-game day at full speed, with three or more blocks of water above it. With only one block above, it catches half as fast. Nights slept through count.
+- Each block of net catches about two fish per in-game day in lakes and rivers and one in salt water. Nights slept through count. Depth decides which fish come (cod only deep), not how many.
 - Live fish that swim into the netting are caught too, and the catch hangs in the mesh, each fish drawn with its own model.
 - Each block of a net fishes. Blocks of other nets within 4 blocks share the fish: a block with n of them nearby catches 1/(n+1) as fast. Blocks of the same net do not crowd each other (config).
 - Time away counts. When the chunk loads again, the net catches up on the time that passed, up to three days by default.
@@ -96,7 +97,8 @@ The TFC field guide has a **Fishing Nets** category with a page for each net and
 | `set_net.catchUpCap` | 72000 | Most time (ticks) caught up on after the chunk was unloaded; 0 turns catch-up off |
 | `set_net.minWaterAbove` | 1 | Water blocks needed above a placed net |
 | `set_net.fullDepth` | 3 | Depth for full speed |
-| `set_net.shallowMultiplier` | 0.5 | Speed at the minimum depth |
+| `set_net.shallowMultiplier` | 1.0 | Speed at the minimum depth (1.0: depth does not slow a net) |
+| `set_net.saltWaterMultiplier` | 0.5 | Catch speed in salt water against fresh |
 | `set_net.shareRadius` | 4 | Radius in which nets share fish; 0 turns sharing off |
 | `set_net.sameNetCrowding` | 0.0 | How much blocks of one net crowd each other, against 1.0 for another net |
 | `set_net.maxLength` | 16 | Longest set net, in blocks |
