@@ -30,7 +30,7 @@ jobs:
       - name: Upload to CurseForge
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          curseforge-id: 0  # placeholder: set to the CurseForge project id once the project exists
+          curseforge-id: 1873615
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: build/libs/${{ steps.mod.outputs.id }}-${{ steps.mod.outputs.version }}+1.21.1.jar
           name: FirmaNets-${{ steps.mod.outputs.version }}-neoforge-1.21.1.jar
